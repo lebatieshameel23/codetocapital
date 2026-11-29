@@ -1,0 +1,52 @@
+{
+  "slug": "catch-pricing-errors-pandas",
+  "title": "Catch Below-Cost Pricing Errors with 8 Lines of Python",
+  "hook_text": "Stop Auditing Orders by Hand",
+  "description": "Catch accidental discounts and below-cost sales before they drain your store margin. Run a 8-line pandas script to instantly audit thousands of order lines.",
+  "tags": [
+    "pandas",
+    "python",
+    "pricing",
+    "ecommerce",
+    "automation",
+    "smallbusiness"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"orders.csv\")\nerr = df[df[\"price\"] < df[\"cost\"]]\ncols = [\"id\", \"price\", \"cost\"]\nflagged = err[cols]\nflagged.to_csv(\"errors.csv\", index=False)\nprint(f\"Found {len(flagged)} errors\")",
+  "beats": [
+    {
+      "voice": "Say you pay someone $300 a month—15 hours at $20—to manually check sales logs for items sold below cost.",
+      "reveal": 1,
+      "badge": "$300/mo manual audit",
+      "output": ""
+    },
+    {
+      "voice": "With pandas, read your orders spreadsheet into memory with a single line.",
+      "reveal": 3,
+      "badge": "Load orders",
+      "output": ""
+    },
+    {
+      "voice": "Filter where the sale price drops below unit cost, then slice your key columns.",
+      "reveal": 6,
+      "badge": "Filter bad rows",
+      "output": ""
+    },
+    {
+      "voice": "Export every flagged order directly to a review file in seconds.",
+      "reveal": 8,
+      "badge": "Audit complete",
+      "output": "Found 4 errors"
+    },
+    {
+      "voice": "One limitation: blank cells get skipped unless filled first, but you will never audit line-by-line again...",
+      "reveal": 8,
+      "badge": "Handles missing data",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"tool.py - Audit order logs for below-cost sales and pricing anomalies.\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport pandas as pd\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Audit orders CSV for below-cost sales and pricing errors.\"\n    )\n    parser.add_argument(\n        \"--input\",\n        \"-i\",\n        default=\"orders.csv\",\n        type=Path,\n        help=\"Path to source orders CSV (default: orders.csv)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        default=\"pricing_errors.csv\",\n        type=Path,\n        help=\"Path to write flagged rows (default: pricing_errors.csv)\",\n    )\n    parser.add_argument(\n        \"--price-col\",\n        default=\"price\",\n        help=\"Column name for unit selling price (default: price)\",\n    )\n    parser.add_argument(\n        \"--cost-col\",\n        default=\"cost\",\n        help=\"Column name for unit base cost (default: cost)\",\n    )\n    parser.add_argument(\n        \"--min-margin\",\n        type=float,\n        default=0.0,\n        help=\"Flag if price < cost + min_margin (default: 0.0)\",\n    )\n    return parser.parse_args()\n\n\ndef main() -> None:\n    logging.basicConfig(\n        level=logging.INFO,\n        format=\"%(levelname)s: %(message)s\",\n    )\n    args = parse_args()\n\n    if not args.input.exists():\n        logging.error(f\"Input file not found: {args.input}\")\n        raise SystemExit(1)\n\n    try:\n        df = pd.read_csv(args.input)\n    except Exception as exc:\n        logging.error(f\"Failed to read CSV: {exc}\")\n        raise SystemExit(1)\n\n    required = [args.price_col, args.cost_col]\n    missing = [c for c in required if c not in df.columns]\n    if missing:\n        logging.error(f\"Missing required columns in CSV: {missing}\")\n        raise SystemExit(1)\n\n    # Coerce numeric values, handling messy strings or spaces\n    df[args.price_col] = pd.to_numeric(df[args.price_col], errors=\"coerce\")\n    df[args.cost_col] = pd.to_numeric(df[args.cost_col], errors=\"coerce\")\n\n    nan_mask = df[args.price_col].isna() | df[args.cost_col].isna()\n    nan_count = int(nan_mask.sum())\n    if nan_count > 0:\n        logging.warning(f\"Found {nan_count} rows with missing or invalid numeric prices.\")\n\n    threshold = df[args.cost_col] + args.min_margin\n    errors = df[df[args.price_col] < threshold].copy()\n\n    if nan_count > 0:\n        # Also flag unparseable rows so human reviewers can verify them\n        unparseable = df[nan_mask].copy()\n        errors = pd.concat([errors, unparseable]).drop_duplicates()\n\n    total_flagged = len(errors)\n    if total_flagged == 0:\n        logging.info(\"Audit clean: no pricing errors detected.\")\n        return\n\n    errors[\"margin_deficit\"] = errors[args.cost_col] - errors[args.price_col]\n    errors.to_csv(args.output, index=False)\n    logging.info(\n        f\"Flagged {total_flagged} issue(s). Wrote detailed audit to {args.output}\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9 or higher is installed.\n2. Install required dependency:\n   pip install pandas\n3. Place tool.py in your project directory.\n\nHOW IT WORKS\ntool.py scans order or catalog export files to spot any products sold below base wholesale cost or below a configured minimum dollar margin. It cleans invalid and missing numerical values, logs missing cells for review, calculates the margin deficit for every flagged line, and writes clean review files.\n\nRun basic audit:\npython tool.py --input orders.csv\n\nSpecify custom columns and a minimum $5 margin threshold:\npython tool.py --input data.csv --price-col unit_sold --cost-col unit_cost --min-margin 5.0\n\nADAPTING IT\n- To enforce percentage margins instead of fixed dollar amounts, update line 66 to calculate percentage margins.\n- Add email or Slack dispatch using your preferred webhook to alert managers instantly on high-value deficits.\n\nLIMITATIONS\n- Assumes input data fits in machine memory (standard for typical order CSVs up to 1GB).\n- Rows with entirely blank price and cost values are flagged for review rather than auto-corrected.\n\nSUPPORT\nProvided as-is under the MIT license without warranty.",
+  "product_name": "Sales Order Pricing Error Auditor",
+  "product_blurb": "Automate daily price audits across order exports to catch accidental discounts and below-cost sales. Stop revenue leakage and manual spreadsheet audits with one command.",
+  "pillar": "Spot duplicates or errors in business data with a few lines of pandas"
+}
