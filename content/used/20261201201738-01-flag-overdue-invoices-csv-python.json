@@ -1,0 +1,52 @@
+{
+  "slug": "flag-overdue-invoices-csv-python",
+  "title": "Flag Overdue Invoices in CSV with Python",
+  "hook_text": "Stop Flagging Overdue Bills by Hand",
+  "description": "Stop manually filtering weekly billing spreadsheets to find delinquent client accounts. This lightweight Python script scans invoice due dates and payment statuses to export a clean overdue report in seconds.",
+  "tags": [
+    "python",
+    "excel automation",
+    "csv",
+    "pandas",
+    "small business",
+    "invoicing"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"invoices.csv\")\ndf[\"due\"] = pd.to_datetime(df[\"due\"])\ntoday = pd.Timestamp.today()\nunpaid = df[df[\"status\"] != \"PAID\"]\noverdue = unpaid[unpaid[\"due\"] < today]\noverdue.to_csv(\"past_due.csv\", index=False)\nprint(f\"Saved {len(overdue)} overdue rows\")",
+  "beats": [
+    {
+      "voice": "Most people filter overdue invoices by hand in Excel every week. Here is the ten-line version.",
+      "reveal": 1,
+      "badge": "The Excel Habit",
+      "output": ""
+    },
+    {
+      "voice": "Say you review aging receivables for thirty minutes every Monday. Python can parse the CSV and check dates instantly.",
+      "reveal": 5,
+      "badge": "Load and Compare",
+      "output": ""
+    },
+    {
+      "voice": "We isolate records where the status is unpaid and the due date is strictly in the past.",
+      "reveal": 7,
+      "badge": "Filter Unpaid",
+      "output": ""
+    },
+    {
+      "voice": "It dumps every delinquent account straight into a clean follow-up sheet for your team.",
+      "reveal": 9,
+      "badge": "Export Report",
+      "output": "Saved 14 overdue rows"
+    },
+    {
+      "voice": "It will not catch badly formatted text dates, but it beats manual checking...",
+      "reveal": 9,
+      "badge": "Limitation",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Flag overdue invoices and generate follow-up reports from CSV exports.\n\nCodeToCapital Kit\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\n\ndef setup_logger(verbose: bool) -> logging.Logger:\n    logger = logging.getLogger(\"overdue_filter\")\n    level = logging.DEBUG if verbose else logging.INFO\n    logger.setLevel(level)\n    if not logger.handlers:\n        handler = logging.StreamHandler(sys.stdout)\n        handler.setLevel(level)\n        fmt = logging.Formatter(\"[%(levelname)s] %(message)s\")\n        handler.setFormatter(fmt)\n        logger.addHandler(handler)\n    return logger\n\n\ndef process_invoices(\n    input_path: Path,\n    output_path: Path,\n    due_col: str,\n    status_col: str,\n    paid_status: str,\n    dry_run: bool,\n    logger: logging.Logger,\n) -> int:\n    if not input_path.exists():\n        logger.error(f\"Input file not found: {input_path}\")\n        return 1\n\n    try:\n        df = pd.read_csv(input_path)\n    except Exception as exc:\n        logger.error(f\"Failed to read input CSV: {exc}\")\n        return 1\n\n    for col in (due_col, status_col):\n        if col not in df.columns:\n            logger.error(f\"Missing required column: '{col}'\")\n            logger.info(f\"Available columns: {list(df.columns)}\")\n            return 1\n\n    # Coerce unparseable dates to NaT and alert the user\n    df[\"_parsed_due\"] = pd.to_datetime(df[due_col], errors=\"coerce\")\n    invalid_dates = df[\"_parsed_due\"].isna().sum()\n    if invalid_dates > 0:\n        logger.warning(\n            f\"Skipped {invalid_dates} rows with unparseable dates in '{due_col}'\"\n        )\n\n    today = pd.Timestamp.today().normalize()\n    status_clean = df[status_col].astype(str).str.strip().str.upper()\n    paid_target = paid_status.strip().upper()\n\n    is_unpaid = status_clean != paid_target\n    is_past_due = df[\"_parsed_due\"] < today\n    overdue_mask = is_unpaid & is_past_due\n\n    overdue_df = df[overdue_mask].copy()\n    overdue_df[\"days_overdue\"] = (today - overdue_df[\"_parsed_due\"]).dt.days\n    overdue_df.drop(columns=[\"_parsed_due\"], inplace=True)\n\n    count = len(overdue_df)\n    logger.info(f\"Identified {count} overdue invoice(s) across {len(df)} records\")\n\n    if dry_run:\n        logger.info(f\"[DRY RUN] Would write {count} rows to {output_path}\")\n        return 0\n\n    try:\n        overdue_df.to_csv(output_path, index=False)\n        logger.info(f\"Overdue report saved to {output_path}\")\n    except Exception as exc:\n        logger.error(f\"Failed to write output CSV: {exc}\")\n        return 1\n\n    return 0\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(\n        description=\"Filter and flag overdue accounts from billing CSV exports.\"\n    )\n    parser.add_argument(\n        \"--input\",\n        \"-i\",\n        type=Path,\n        required=True,\n        help=\"Path to source invoices CSV\",\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        type=Path,\n        default=Path(\"overdue_report.csv\"),\n        help=\"Path to write overdue CSV (default: overdue_report.csv)\",\n    )\n    parser.add_argument(\n        \"--due-col\",\n        default=\"due\",\n        help=\"Column name containing due dates (default: due)\",\n    )\n    parser.add_argument(\n        \"--status-col\",\n        default=\"status\",\n        help=\"Column name containing payment status (default: status)\",\n    )\n    parser.add_argument(\n        \"--paid-value\",\n        default=\"PAID\",\n        help=\"Value indicating invoice is already paid (default: PAID)\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Scan and report totals without creating files\",\n    )\n    parser.add_argument(\n        \"--verbose\",\n        \"-v\",\n        action=\"store_true\",\n        help=\"Enable debug output\",\n    )\n\n    args = parser.parse_args()\n    logger = setup_logger(args.verbose)\n\n    return process_invoices(\n        input_path=args.input,\n        output_path=args.output,\n        due_col=args.due_col,\n        status_col=args.status_col,\n        paid_status=args.paid_value,\n        dry_run=args.dry_run,\n        logger=logger,\n    )\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed on your system.\n2. Install required dependencies:\n   pip install pandas\n\nHOW IT WORKS\ntool.py accepts any standard invoice or billing export in CSV format. It normalizes dates, filters out accounts that have already been paid, compares the due date against today's system date, and appends a calculated 'days_overdue' column before outputting a filtered CSV.\n\nRun a test preview without creating files:\npython tool.py --input invoices.csv --dry-run\n\nGenerate the actual overdue report:\npython tool.py --input invoices.csv --output overdue_accounts.csv\n\nADAPTING IT\nIf your billing system uses custom headers like 'Payment_Date' or 'Invoice_Status', specify them using command-line arguments:\npython tool.py -i export.csv --due-col \"Due Date\" --status-col \"State\" --paid-value \"Settled\"\n\nLIMITATIONS\n- Assumes date columns follow recognizable calendar formats (e.g. YYYY-MM-DD or MM/DD/YYYY). Inconsistent mixed formats within the same column will be skipped with a warning.\n- Does not connect directly to accounting APIs or ERP systems; it operates strictly on exported CSV files.\n\nSUPPORT\nProvided as-is under standard open utility terms without warranty or performance guarantees. Always review financial exports before sending collection notices.",
+  "product_name": "Overdue Invoice CSV Auditor",
+  "product_blurb": "Quickly isolate delinquent accounts and calculate days overdue from raw billing CSV exports. Includes configurable column mapping, unparseable date handling, and dry-run safety modes.",
+  "pillar": "Automate a boring spreadsheet or CSV task with Python"
+}

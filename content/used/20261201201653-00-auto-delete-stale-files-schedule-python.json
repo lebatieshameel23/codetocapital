@@ -1,0 +1,52 @@
+{
+  "slug": "auto-delete-stale-files-schedule-python",
+  "title": "Auto-Delete Stale Files on a Schedule with Python",
+  "hook_text": "Stop paying $150/mo to delete files",
+  "description": "Clean out stale export directories and log folders automatically using Python and your system scheduler. Stop paying for manual server housekeeping and prevent bloated drives with eight lines of code.",
+  "tags": [
+    "python automation",
+    "scheduled tasks",
+    "cron job python",
+    "file management",
+    "small business tech",
+    "python script"
+  ],
+  "code": "from pathlib import Path\nimport time\n\ncutoff = time.time() - (30 * 86400)\nfor file in Path(\"exports\").glob(\"*.csv\"):\n    if file.stat().st_mtime < cutoff:\n        file.unlink()\n        print(f\"Removed: {file.name}\")",
+  "beats": [
+    {
+      "voice": "Say you pay someone $150 a month to clear out old CSV exports. That is $1,800 a year for repetitive housekeeping.",
+      "reveal": 2,
+      "badge": "$150/mo ($1,800/yr)",
+      "output": ""
+    },
+    {
+      "voice": "Python handles file ages directly through the standard library without external dependencies.",
+      "reveal": 4,
+      "badge": "Set 30-Day Window",
+      "output": ""
+    },
+    {
+      "voice": "We compute a thirty-day cutoff timestamp and scan the target directory for matching export files.",
+      "reveal": 6,
+      "badge": "Scan Directory",
+      "output": ""
+    },
+    {
+      "voice": "Any file untouched past the cutoff is purged on the spot.",
+      "reveal": 8,
+      "badge": "Purge Matches",
+      "output": "Removed: export_2023_11.csv"
+    },
+    {
+      "voice": "Permanent deletion cannot be undone, so test with a dry run before scheduling it, instead of wasting cash...",
+      "reveal": 8,
+      "badge": "Run via Cron or Task",
+      "output": "Schedule: 0 2 * * * tool.py"
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Automated stale file cleanup with dry-run support.\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport sys\nimport time\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    handlers=[logging.StreamHandler(sys.stdout)],\n)\n\n\ndef clean_directory(\n    target_dir: str,\n    days: int,\n    pattern: str = \"*.*\",\n    dry_run: bool = True,\n) -> int:\n    \"\"\"Find and remove files older than specified days.\"\"\"\n    folder = Path(target_dir)\n    if not folder.exists() or not folder.is_dir():\n        logging.error(\"Target directory '%s' does not exist.\", target_dir)\n        return 1\n\n    cutoff_seconds = days * 86400\n    threshold = time.time() - cutoff_seconds\n    logging.info(\n        \"Scanning '%s' for '%s' older than %d days (dry_run=%s)...\",\n        folder.resolve(),\n        pattern,\n        days,\n        dry_run,\n    )\n\n    removed_count = 0\n    scanned_count = 0\n\n    for item in folder.glob(pattern):\n        if not item.is_file():\n            continue\n        scanned_count += 1\n\n        try:\n            mtime = item.stat().st_mtime\n        except OSError as err:\n            logging.warning(\"Could not read metadata for %s: %s\", item.name, err)\n            continue\n\n        if mtime < threshold:\n            age_days = (time.time() - mtime) / 86400\n            if dry_run:\n                logging.info(\n                    \"[DRY RUN] Would delete: %s (age: %.1f days)\",\n                    item.name,\n                    age_days,\n                )\n                removed_count += 1\n            else:\n                try:\n                    item.unlink()\n                    logging.info(\n                        \"Deleted: %s (age: %.1f days)\", item.name, age_days\n                    )\n                    removed_count += 1\n                except OSError as err:\n                    logging.error(\"Failed to delete %s: %s\", item.name, err)\n\n    logging.info(\n        \"Finished scan. Total files checked: %d. Files %s: %d.\",\n        scanned_count,\n        \"flagged\" if dry_run else \"deleted\",\n        removed_count,\n    )\n    return 0\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Purge files older than a given number of days.\"\n    )\n    parser.add_argument(\n        \"--dir\",\n        type=str,\n        required=True,\n        help=\"Path to directory to clean\",\n    )\n    parser.add_argument(\n        \"--days\",\n        type=int,\n        default=30,\n        help=\"Minimum file age in days to target (default: 30)\",\n    )\n    parser.add_argument(\n        \"--pattern\",\n        type=str,\n        default=\"*.csv\",\n        help=\"Glob pattern to match files (default: *.csv)\",\n    )\n    parser.add_argument(\n        \"--execute\",\n        action=\"store_true\",\n        help=\"Perform actual deletion. Defaults to safe dry-run mode.\",\n    )\n\n    args = parser.parse_args()\n    dry_run = not args.execute\n\n    if dry_run:\n        logging.info(\"Dry-run mode active. Use --execute to delete files.\")\n\n    exit_code = clean_directory(\n        target_dir=args.dir,\n        days=args.days,\n        pattern=args.pattern,\n        dry_run=dry_run,\n    )\n    sys.exit(exit_code)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed on your machine or server.\n2. No external pip libraries are required; tool.py uses the Python standard library.\n3. Run a test run on your folder with:\n   python tool.py --dir ./exports --days 30 --pattern \"*.csv\"\n\nHOW IT WORKS\nBy default, tool.py operates in safe dry-run mode. It inspects modification timestamps for all files matching your glob pattern inside the target directory. If a file is older than the configured threshold (e.g. 30 days), it logs the filename and age. Passing the --execute flag performs unlinking.\n\nADAPTING IT\n- Change target extensions: Use --pattern \"*.log\" or --pattern \"*.*\" for multiple file types.\n- Alter threshold: Use --days 7 for weekly cleanup or --days 90 for quarterly purging.\n- Schedule via cron (Linux/macOS): Run 'crontab -e' and add a line like:\n  0 2 * * * /usr/bin/python3 /path/to/tool.py --dir /var/data/exports --days 30 --execute >> /var/log/cleanup.log 2>&1\n- Schedule via Windows Task Scheduler: Point a daily task action to python.exe with the tool arguments.\n\nLIMITATIONS\nFile deletion via unlink is permanent and bypasses the operating system Recycle Bin or Trash. Subdirectories are not deleted. Always perform a dry-run check before adding --execute to an automated scheduler.\n\nSUPPORT\nThis script is provided as-is without warranty. Validate behavior in a test environment before deploying to production file servers.",
+  "product_name": "Scheduled Stale File Purger",
+  "product_blurb": "Keep export folders and log directories lean with an automated Python cleanup utility. Designed for safe cron and Task Scheduler deployment with built-in dry-run protection.",
+  "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)"
+}

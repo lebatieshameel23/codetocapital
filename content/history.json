@@ -55,7 +55,9 @@
     "2026-11-17T12:00:00+02:00": "AAbfVCHArME",
     "2026-11-21T12:00:00+02:00": "GvtGusS68sQ",
     "2026-11-21T18:00:00+02:00": "jxQAMEiL3cQ",
-    "2026-11-30T12:00:00+02:00": "gi0T9cF6XlQ"
+    "2026-11-30T12:00:00+02:00": "gi0T9cF6XlQ",
+    "2026-12-02T12:00:00+02:00": "YGx1U9qpNG4",
+    "2026-12-02T18:00:00+02:00": "8lku9FJ8Jrc"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -393,6 +395,20 @@
       "pillar": "Spot duplicates or errors in business data with a few lines of pandas",
       "ep": 48,
       "publishAt": "2026-11-30T10:00:00.000Z"
+    },
+    "YGx1U9qpNG4": {
+      "slug": "auto-delete-stale-files-schedule-python",
+      "title": "Auto-Delete Stale Files on a Schedule with Python",
+      "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)",
+      "ep": 49,
+      "publishAt": "2026-12-02T10:00:00.000Z"
+    },
+    "8lku9FJ8Jrc": {
+      "slug": "flag-overdue-invoices-csv-python",
+      "title": "Flag Overdue Invoices in CSV with Python",
+      "pillar": "Automate a boring spreadsheet or CSV task with Python",
+      "ep": 50,
+      "publishAt": "2026-12-02T16:00:00.000Z"
     }
   },
   "replied": []
