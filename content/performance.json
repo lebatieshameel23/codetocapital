@@ -1,18 +1,18 @@
 {
-  "updated": "2026-12-03T01:10:41.907228+00:00",
-  "videos_scored": 47,
+  "updated": "2026-12-04T03:39:42.455772+00:00",
+  "videos_scored": 48,
   "pillar_weights": {
-    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.72,
-    "Spot duplicates or errors in business data with a few lines of pandas": 0.41,
-    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.73,
+    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.78,
+    "Spot duplicates or errors in business data with a few lines of pandas": 0.34,
+    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.74,
     "Use an AI/LLM API call to classify, summarise or tag messy text": 0.38,
-    "Extract data from PDFs or text files you own with a short script": 1.79,
-    "Automate a boring spreadsheet or CSV task with Python": 1.15,
+    "Extract data from PDFs or text files you own with a short script": 1.82,
+    "Automate a boring spreadsheet or CSV task with Python": 1.17,
     "Get an alert (Discord, Telegram or email) when a file or a page you are allowed to monitor changes": 0.38,
-    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.72,
-    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.56,
-    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.59,
-    "Rename, sort or clean up hundreds of files in one command": 1.05
+    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.74,
+    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.57,
+    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.6,
+    "Rename, sort or clean up hundreds of files in one command": 1.07
   },
   "top": [
     "Build Weekly Excel Reports with 10 Lines of Python",
@@ -22,8 +22,8 @@
     "Summarize Raw Expense CSVs with Python"
   ],
   "bottom": [
-    "Get Email Alerts When a File Updates in Python",
     "Safely Triage Newsletter Subscriptions with Python",
+    "Get Email Alerts When a File Updates in Python",
     "Extract Action Items from Meeting Notes with Python"
   ]
 }

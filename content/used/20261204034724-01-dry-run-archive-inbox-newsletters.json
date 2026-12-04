@@ -1,0 +1,52 @@
+{
+  "slug": "dry-run-archive-inbox-newsletters",
+  "title": "Dry-Run Archive Inbox Newsletters with Python",
+  "hook_text": "Stop cleaning newsletters by hand.",
+  "description": "Tired of spending time clearing recurring newsletters out of your inbox? Here is how to detect newsletter headers and safely dry-run archive them in Python.",
+  "tags": [
+    "python",
+    "imap",
+    "automation",
+    "productivity",
+    "email",
+    "cleaninbox"
+  ],
+  "code": "import imaplib\n\nbox = imaplib.IMAP4_SSL(\"imap.mail.com\")\nbox.login(\"user@work.com\", \"app_pass\")\nbox.select(\"INBOX\")\n_, [ids] = box.search(None, \"ALL\")\nfor mid in ids.split()[:5]:\n    _, d = box.fetch(mid, \"(BODY[HEADER])\")\n    if b\"List-Unsubscribe\" in d[0][1]:\n        print(\"Dry run:\", mid.decode())",
+  "beats": [
+    {
+      "voice": "Most people triage newsletter clutter by hand every single week. Here is the ten-line version.",
+      "reveal": 2,
+      "badge": "TIDY INBOX",
+      "output": ""
+    },
+    {
+      "voice": "Connect to your mail host using SSL and log in with a private app password.",
+      "reveal": 5,
+      "badge": "CONNECT IMAP",
+      "output": ""
+    },
+    {
+      "voice": "Search your inbox and scan the message headers for unsubscribe metadata.",
+      "reveal": 9,
+      "badge": "FIND NEWSLETTERS",
+      "output": ""
+    },
+    {
+      "voice": "Run it in dry-run mode to print every newsletter message ID before touching a single email.",
+      "reveal": 10,
+      "badge": "DRY RUN READY",
+      "output": "Dry run: 1042"
+    },
+    {
+      "voice": "The kit adds one-click archiving, but remember some email hosts require generating a dedicated app password first, because...",
+      "reveal": 10,
+      "badge": "SAFE AUTOMATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Identify and archive newsletter emails via IMAP with safe dry-run mode.\"\"\"\n\nimport argparse\nimport email\nimport getpass\nimport imaplib\nimport logging\nimport os\nimport sys\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)\"\n)\nlogger = logging.getLogger(\"newsletter_triage\")\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Find and archive newsletter emails using IMAP.\"\n    )\n    parser.add_argument(\"--host\", default=\"imap.gmail.com\", help=\"IMAP server hostname\")\n    parser.add_argument(\"--port\", type=int, default=993, help=\"IMAP SSL port (default: 993)\")\n    parser.add_argument(\"--user\", default=os.getenv(\"IMAP_USER\"), help=\"Email account address\")\n    parser.add_argument(\"--password\", default=os.getenv(\"IMAP_PASSWORD\"), help=\"Email app password\")\n    parser.add_argument(\"--folder\", default=\"INBOX\", help=\"Folder to scan (default: INBOX)\")\n    parser.add_argument(\"--archive-folder\", default=\"Archive\", help=\"Destination archive folder\")\n    parser.add_argument(\"--limit\", type=int, default=50, help=\"Maximum messages to inspect\")\n    parser.add_argument(\n        \"--apply\",\n        action=\"store_true\",\n        help=\"Actually move matched messages. Without this, runs safely in preview mode.\"\n    )\n    return parser.parse_args()\n\n\ndef connect_imap(host: str, port: int, user: str, secret: str) -> imaplib.IMAP4_SSL:\n    logger.info(\"Connecting to %s:%d...\", host, port)\n    client = imaplib.IMAP4_SSL(host, port)\n    client.login(user, secret)\n    logger.info(\"Authenticated successfully as %s\", user)\n    return client\n\n\ndef run() -> None:\n    args = parse_args()\n\n    user = args.user or input(\"Enter email username: \").strip()\n    password = args.password or getpass.getpass(\"Enter app password: \")\n\n    if not user or not password:\n        logger.error(\"Credentials required. Provide --user/--password or env vars.\")\n        sys.exit(1)\n\n    mode = \"LIVE APPLY\" if args.apply else \"DRY RUN (safe preview)\"\n    logger.info(\"Running in %s mode.\", mode)\n\n    try:\n        box = connect_imap(args.host, args.port, user, password)\n    except Exception as exc:\n        logger.error(\"Connection failed: %s\", exc)\n        sys.exit(1)\n\n    try:\n        status, _ = box.select(args.folder)\n        if status != \"OK\":\n            logger.error(\"Failed to open folder '%s'\", args.folder)\n            box.logout()\n            sys.exit(1)\n\n        status, [id_bytes] = box.search(None, \"ALL\")\n        if status != \"OK\" or not id_bytes:\n            logger.info(\"No messages found in folder '%s'.\", args.folder)\n            box.logout()\n            return\n\n        ids = id_bytes.split()\n        logger.info(\"Total messages in '%s': %d. Inspecting last %d.\", args.folder, len(ids), args.limit)\n        selected = ids[-args.limit:]\n\n        matches = []\n        for mid in selected:\n            res, data = box.fetch(mid, \"(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM LIST-UNSUBSCRIBE)])\")\n            if res != \"OK\" or not data or not isinstance(data[0], tuple):\n                continue\n\n            msg = email.message_from_bytes(data[0][1])\n            if msg.get(\"List-Unsubscribe\"):\n                subject = msg.get(\"Subject\", \"(no subject)\")\n                sender = msg.get(\"From\", \"(unknown sender)\")\n                matches.append((mid, sender, subject))\n                logger.info(\"Found Newsletter [%s] %s | %s\", mid.decode(), sender[:30], subject[:40])\n\n        logger.info(\"Identified %d newsletter messages out of %d checked.\", len(matches), len(selected))\n\n        if not args.apply:\n            logger.info(\"Dry-run finished. No messages altered. Pass --apply to archive matches.\")\n            box.logout()\n            return\n\n        for mid, sender, subject in matches:\n            # Copy to archive mailbox, then mark deleted from INBOX\n            copy_res, _ = box.copy(mid, args.archive_folder)\n            if copy_res == \"OK\":\n                box.store(mid, \"+FLAGS\", \"\\\\Deleted\")\n                logger.info(\"Archived email ID %s to '%s'\", mid.decode(), args.archive_folder)\n            else:\n                logger.warning(\"Could not copy %s to '%s'\", mid.decode(), args.archive_folder)\n\n        box.expunge()\n        logger.info(\"Live archive complete. Processed %d messages.\", len(matches))\n\n    except Exception as err:\n        logger.error(\"An error occurred during inbox processing: %s\", err)\n    finally:\n        try:\n            box.close()\n        except Exception:\n            pass\n        box.logout()\n\n\nif __name__ == \"__main__\":\n    run()\n",
+  "kit_readme": "SETUP\n1. Ensure you have Python 3.8+ installed.\n2. No third-party packages are needed; standard library modules (imaplib, email, argparse) are used.\n3. Create an App Password in your email provider settings (e.g., Google Account > Security > 2-Step Verification > App Passwords). Never use your primary account password.\n\nHOW IT WORKS\nRun tool.py without arguments to inspect messages in preview mode:\n    python tool.py --user you@example.com\n\nThe script connects securely over IMAP SSL, scans your inbox headers for the standard 'List-Unsubscribe' header used by legitimate email campaigns and newsletters, and displays matches on the terminal.\n\nTo move matches out of your inbox into an archive folder, pass the --apply flag:\n    python tool.py --user you@example.com --apply --archive-folder \"Archive\"\n\nADAPTING IT\n- Custom folder: Add `--folder \"Promotions\"` to scan specific folders.\n- Sizing: Change `--limit 200` to inspect more historical messages in a single pass.\n- Automation: Set environment variables `IMAP_USER` and `IMAP_PASSWORD` to schedule regular runs via cron or Windows Task Scheduler.\n\nLIMITATIONS\n- Requires IMAP access enabled on your mail provider.\n- Providers using OAuth2 (e.g., strict corporate Microsoft 365 tenants) may disallow plain IMAP app passwords without IT administrator setup.\n- Some newsletters do not supply a 'List-Unsubscribe' header and will not be caught.\n\nSUPPORT\nProvided as-is under MIT License without warranty of any kind.\n",
+  "product_name": "Inbox Newsletter Triage Kit",
+  "product_blurb": "Automate cleaning newsletter clutters from your inbox with safe dry-run inspection before archiving. Powered by Python IMAP standard tools with zero external dependencies.",
+  "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first"
+}
