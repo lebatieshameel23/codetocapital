@@ -1,0 +1,52 @@
+{
+  "slug": "reconcile-bank-payouts-python",
+  "title": "Reconcile Bank Payouts Against Orders with Python",
+  "hook_text": "Reconcile payouts in one command",
+  "description": "Reconcile weekly bank deposits against store order exports using pandas instead of tedious manual lookups. Quickly isolate discrepancy amounts and export flagged transactions to a clean review CSV.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "automation",
+    "spreadsheets",
+    "bookkeeping"
+  ],
+  "code": "import pandas as pd\n\norders = pd.read_csv(\"orders.csv\")\nbank = pd.read_csv(\"payouts.csv\")\nm = orders.merge(bank, on=\"order_id\")\nm[\"diff\"] = m[\"expected\"] - m[\"paid\"]\nflagged = m[m[\"diff\"] != 0]\nflagged.to_csv(\"flags.csv\", index=False)\nprint(f\"Flagged {len(flagged)} mismatches\")",
+  "beats": [
+    {
+      "voice": "This task eats an hour every Friday. Here is how to make it a single command.",
+      "reveal": 2,
+      "badge": "Friday Reconcile",
+      "output": ""
+    },
+    {
+      "voice": "Load your weekly store export and bank payout report into pandas.",
+      "reveal": 4,
+      "badge": "Load Both CSVs",
+      "output": ""
+    },
+    {
+      "voice": "Merge both sheets on order ID and subtract the paid amount from expected.",
+      "reveal": 6,
+      "badge": "Match and Compare",
+      "output": ""
+    },
+    {
+      "voice": "Filter every row where the difference is not zero and export to a review file.",
+      "reveal": 8,
+      "badge": "Export Flags",
+      "output": "Flagged 3 mismatches"
+    },
+    {
+      "voice": "It requires matching order ID formats, but you will never check thousands of rows by hand when...",
+      "reveal": 9,
+      "badge": "Exact ID Required",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Reconcile bank payout CSVs against order exports.\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\n\n\ndef reconcile_sheets(\n    orders_path: Path,\n    payouts_path: Path,\n    output_path: Path,\n    key_col: str = \"order_id\",\n    expected_col: str = \"expected\",\n    paid_col: str = \"paid\",\n    tolerance: float = 0.01,\n) -> int:\n    \"\"\"Compare expected and paid amounts across two CSV files.\"\"\"\n    if not orders_path.exists():\n        logging.error(\"Orders file not found: %s\", orders_path)\n        return 1\n    if not payouts_path.exists():\n        logging.error(\"Payouts file not found: %s\", payouts_path)\n        return 1\n\n    try:\n        orders = pd.read_csv(orders_path, dtype={key_col: str})\n        payouts = pd.read_csv(payouts_path, dtype={key_col: str})\n    except Exception as exc:\n        logging.error(\"Failed to read CSV inputs: %s\", exc)\n        return 1\n\n    for df, name, req in [\n        (orders, \"orders\", [key_col, expected_col]),\n        (payouts, \"payouts\", [key_col, paid_col]),\n    ]:\n        missing = [c for c in req if c not in df.columns]\n        if missing:\n            logging.error(\"Missing columns in %s: %s\", name, missing)\n            return 1\n\n    merged = pd.merge(\n        orders,\n        payouts,\n        on=key_col,\n        how=\"outer\",\n        suffixes=(\"_orders\", \"_payouts\"),\n    )\n\n    merged[expected_col] = pd.to_numeric(merged[expected_col], errors=\"coerce\").fillna(0.0)\n    merged[paid_col] = pd.to_numeric(merged[paid_col], errors=\"coerce\").fillna(0.0)\n    merged[\"discrepancy\"] = (merged[expected_col] - merged[paid_col]).round(2)\n\n    flagged = merged[merged[\"discrepancy\"].abs() > tolerance]\n\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        flagged.to_csv(output_path, index=False)\n    except Exception as exc:\n        logging.error(\"Failed to write output CSV: %s\", exc)\n        return 1\n\n    matched_count = len(merged) - len(flagged)\n    logging.info(\"Processed %d total records.\", len(merged))\n    logging.info(\"Clean matches: %d\", matched_count)\n    logging.info(\"Discrepancies flagged: %d -> saved to %s\", len(flagged), output_path)\n    return 0\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Reconcile expected orders against actual payout CSVs.\"\n    )\n    parser.add_argument(\n        \"--orders\",\n        type=Path,\n        default=Path(\"orders.csv\"),\n        help=\"Path to orders export CSV\",\n    )\n    parser.add_argument(\n        \"--payouts\",\n        type=Path,\n        default=Path(\"payouts.csv\"),\n        help=\"Path to bank payouts CSV\",\n    )\n    parser.add_argument(\n        \"--output\",\n        type=Path,\n        default=Path(\"reconciliation_flags.csv\"),\n        help=\"Path to save discrepancy report CSV\",\n    )\n    parser.add_argument(\n        \"--key\",\n        default=\"order_id\",\n        help=\"Column name used to link both sheets (default: order_id)\",\n    )\n    parser.add_argument(\n        \"--expected-col\",\n        default=\"expected\",\n        help=\"Amount column in orders sheet (default: expected)\",\n    )\n    parser.add_argument(\n        \"--paid-col\",\n        default=\"paid\",\n        help=\"Amount column in payouts sheet (default: paid)\",\n    )\n    parser.add_argument(\n        \"--tolerance\",\n        type=float,\n        default=0.01,\n        help=\"Maximum tolerable difference before flagging (default: 0.01)\",\n    )\n    return parser.parse_args()\n\n\ndef main() -> None:\n    args = parse_args()\n    status = reconcile_sheets(\n        orders_path=args.orders,\n        payouts_path=args.payouts,\n        output_path=args.output,\n        key_col=args.key,\n        expected_col=args.expected_col,\n        paid_col=args.paid_col,\n        tolerance=args.tolerance,\n    )\n    sys.exit(status)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. Install pandas via pip:\n   pip install pandas\n3. Place your orders export and bank payout export in the working folder as CSV files.\n\nHOW IT WORKS\nRun the reconciliation script using:\n   python tool.py --orders orders.csv --payouts payouts.csv --output flags.csv\n\nThe script loads both CSVs with order identifiers parsed as strings to avoid stripping leading zeros. It conducts an outer join, standardizes currency values to numeric floats, computes discrepancy margins, and exports only mismatched or unfulfilled lines to your review CSV.\n\nADAPTING IT\n- If your columns have different headers, pass custom arguments:\n  python tool.py --key invoice_num --expected-col total_due --paid-col amount_cleared\n- Set custom rounding or penny tolerances with --tolerance (e.g., --tolerance 0.05) to accommodate nominal currency conversion differences.\n\nLIMITATIONS\n- Identifiers must match exactly (e.g. \"INV-101\" will not match \"101\").\n- Files must be formatted as CSV. For Excel files (.xlsx), save them as CSV or load using pandas read_excel.\n\nSUPPORT\nProvided as-is without warranty. Modify freely for your business workflows.\n",
+  "product_name": "Payout Reconciler CLI",
+  "product_blurb": "Reconcile store sales records against bank deposit exports in seconds from the command line. Flags underpayments, missing orders, and transaction fee discrepancies automatically into a review CSV.",
+  "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)"
+}

@@ -58,7 +58,9 @@
     "2026-11-30T12:00:00+02:00": "gi0T9cF6XlQ",
     "2026-12-02T12:00:00+02:00": "YGx1U9qpNG4",
     "2026-12-02T18:00:00+02:00": "8lku9FJ8Jrc",
-    "2026-12-05T12:00:00+02:00": "w5yJKlmIVMI"
+    "2026-12-05T12:00:00+02:00": "w5yJKlmIVMI",
+    "2026-12-06T12:00:00+02:00": "DzwgygIvsK8",
+    "2026-12-06T18:00:00+02:00": "A8SCQEW5uZw"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -417,6 +419,20 @@
       "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first",
       "ep": 51,
       "publishAt": "2026-12-05T10:00:00.000Z"
+    },
+    "DzwgygIvsK8": {
+      "slug": "generate-client-billing-sheets-python",
+      "title": "Create Client Billing Sheets in Excel with Python",
+      "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
+      "ep": 52,
+      "publishAt": "2026-12-06T10:00:00.000Z"
+    },
+    "A8SCQEW5uZw": {
+      "slug": "reconcile-bank-payouts-python",
+      "title": "Reconcile Bank Payouts Against Orders with Python",
+      "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)",
+      "ep": 53,
+      "publishAt": "2026-12-06T16:00:00.000Z"
     }
   },
   "replied": []

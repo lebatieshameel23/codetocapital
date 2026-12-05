@@ -1,0 +1,52 @@
+{
+  "slug": "generate-client-billing-sheets-python",
+  "title": "Create Client Billing Sheets in Excel with Python",
+  "hook_text": "Stop paying $240/mo for manual billing",
+  "description": "Automate client invoice spreadsheets directly from raw timesheet logs using Python and openpyxl. Cut down recurring weekly admin work without manual cell copying.",
+  "tags": [
+    "python",
+    "excel automation",
+    "openpyxl",
+    "billing automation",
+    "small business",
+    "office automation"
+  ],
+  "code": "import csv, openpyxl\nwb = openpyxl.Workbook()\nws = wb.active\nws.append([\"Client\", \"Hours\", \"Total\"])\nfor c, h in csv.reader(open(\"raw.csv\")):\n    ws.append([c, float(h), float(h) * 85])\nws.column_dimensions[\"A\"].width = 20\nwb.save(\"billing.xlsx\")\nprint(\"wrote billing.xlsx\")",
+  "beats": [
+    {
+      "voice": "Say you pay someone thirty dollars an hour, two hours a week to turn raw timesheets into client billing reports. That is two hundred forty dollars a month.",
+      "reveal": 2,
+      "badge": "$240/month wasted",
+      "output": ""
+    },
+    {
+      "voice": "We start a fresh workbook and set our column headers for client, billable hours, and calculated totals.",
+      "reveal": 4,
+      "badge": "openpyxl setup",
+      "output": ""
+    },
+    {
+      "voice": "Next, we loop through the raw records, computing the invoice amount dynamically for each account.",
+      "reveal": 6,
+      "badge": "compute billings",
+      "output": ""
+    },
+    {
+      "voice": "We widen the column, save the finished workbook, and get formatted deliverables in under a second.",
+      "reveal": 8,
+      "badge": "ready in seconds",
+      "output": "wrote billing.xlsx"
+    },
+    {
+      "voice": "This simple snippet assumes clean numbers without missing entries, but it replaces manual spreadsheet rebuilding...",
+      "reveal": 9,
+      "badge": "needs valid data",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"tool.py - Generate formatted Excel billing workbooks from timesheet CSVs.\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport os\nimport sys\nimport openpyxl\nfrom openpyxl.styles import Font, PatternFill, Alignment, numbers\nfrom openpyxl.utils import get_column_letter\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\n\n\ndef generate_billing(\n    input_csv: str,\n    output_xlsx: str,\n    default_rate: float,\n    dry_run: bool = False,\n) -> int:\n    if not os.path.exists(input_csv):\n        logging.error(\"Input file not found: %s\", input_csv)\n        return 1\n\n    wb = openpyxl.Workbook()\n    ws = wb.active\n    ws.title = \"Billing Summary\"\n\n    headers = [\"Client Name\", \"Hours Logged\", \"Hourly Rate\", \"Total Amount\"]\n    ws.append(headers)\n\n    header_font = Font(name=\"Calibri\", size=11, bold=True, color=\"FFFFFF\")\n    header_fill = PatternFill(start_color=\"1F497D\", end_color=\"1F497D\", fill_type=\"solid\")\n    for col_idx in range(1, len(headers) + 1):\n        cell = ws.cell(row=1, column=col_idx)\n        cell.font = header_font\n        cell.fill = header_fill\n        cell.alignment = Alignment(horizontal=\"center\", vertical=\"center\")\n\n    processed_rows = 0\n    total_revenue = 0.0\n    total_hours = 0.0\n\n    with open(input_csv, mode=\"r\", encoding=\"utf-8-sig\") as f:\n        reader = csv.reader(f)\n        for line_num, row in enumerate(reader, start=1):\n            if not row or not any(field.strip() for field in row):\n                continue\n            if line_num == 1 and not row[1].strip().replace(\".\", \"\", 1).isdigit():\n                # Skip header row if present in input CSV\n                continue\n\n            client = row[0].strip()\n            try:\n                hours = float(row[1].strip())\n            except ValueError:\n                logging.warning(\"Skipping line %d: invalid hours '%s'\", line_num, row[1])\n                continue\n\n            rate = default_rate\n            if len(row) >= 3 and row[2].strip():\n                try:\n                    rate = float(row[2].strip())\n                except ValueError:\n                    logging.warning(\"Line %d: invalid rate '%s', using default\", line_num, row[2])\n\n            subtotal = hours * rate\n            ws.append([client, hours, rate, subtotal])\n            total_hours += hours\n            total_revenue += subtotal\n            processed_rows += 1\n\n    if processed_rows == 0:\n        logging.warning(\"No valid rows found to process.\")\n        return 0\n\n    # Append summary totals row\n    total_row = [\"TOTAL\", total_hours, \"\", total_revenue]\n    ws.append(total_row)\n    tot_idx = ws.max_row\n    bold_font = Font(name=\"Calibri\", size=11, bold=True)\n    for c in range(1, 5):\n        ws.cell(row=tot_idx, column=c).font = bold_font\n\n    # Format numbers and column widths\n    for r in range(2, ws.max_row + 1):\n        ws.cell(row=r, column=2).number_format = \"#,##0.00\"\n        ws.cell(row=r, column=3).number_format = \"$#,##0.00\"\n        ws.cell(row=r, column=4).number_format = \"$#,##0.00\"\n\n    for col in ws.columns:\n        max_len = max(len(str(cell.value or \"\")) for cell in col)\n        col_letter = get_column_letter(col[0].column)\n        ws.column_dimensions[col_letter].width = max(max_len + 4, 14)\n\n    if dry_run:\n        logging.info(\"[DRY RUN] Processed %d records. Target: %s\", processed_rows, output_xlsx)\n        logging.info(\"[DRY RUN] Total Hours: %.2f | Projected: $%.2f\", total_hours, total_revenue)\n        return 0\n\n    wb.save(output_xlsx)\n    logging.info(\"Saved %s with %d client billing records.\", output_xlsx, processed_rows)\n    logging.info(\"Total Billable: $%.2f across %.2f hours.\", total_revenue, total_hours)\n    return 0\n\n\ndef main():\n    parser = argparse.ArgumentParser(\n        description=\"Build formatted client billing spreadsheets from timesheet CSV logs.\"\n    )\n    parser.add_argument(\"-i\", \"--input\", default=\"timesheet.csv\", help=\"Path to input CSV\")\n    parser.add_argument(\"-o\", \"--output\", default=\"billing_report.xlsx\", help=\"Output XLSX file\")\n    parser.add_argument(\"-r\", \"--rate\", type=float, default=85.0, help=\"Default hourly rate\")\n    parser.add_argument(\"-d\", \"--dry-run\", action=\"store_true\", help=\"Preview without writing file\")\n    args = parser.parse_args()\n\n    code = generate_billing(args.input, args.output, args.rate, args.dry_run)\n    sys.exit(code)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8 or higher is installed.\n2. Install required dependency:\n   pip install openpyxl\n3. Place tool.py in your project directory.\n\nHOW IT WORKS\ntool.py reads raw timesheet data from a CSV file (e.g. ClientName, Hours, optional CustomRate).\nIt calculates line item subtotal amounts, builds a styled Excel spreadsheet with headers, currency formats, and automatic column widths, then appends a bold summary row at the bottom.\nRun the tool:\n   python tool.py --input timesheet.csv --output billing_report.xlsx --rate 95.0\nTo preview the calculation totals without creating an Excel file, use the dry-run flag:\n   python tool.py --input timesheet.csv --dry-run\n\nADAPTING IT\n- Custom Columns: Add project codes or date ranges by extending the `headers` list and `ws.append()` call.\n- Rate Tiers: Adjust default fallback rates per client by mapping client names to dedicated rate dictionaries.\n- Multi-sheet Invoicing: Group records by client and call `wb.create_sheet()` to produce one tab per customer.\n\nLIMITATIONS\n- The script requires valid numerical hours per entry; unparseable strings are logged as warnings and skipped.\n- It outputs static values and totals rather than live Excel formulas.\n\nSUPPORT\nProvided as-is without warranty. Free to adapt and embed for your business needs.\n",
+  "product_name": "Automated Client Billing Excel Generator",
+  "product_blurb": "Convert raw hourly client timesheets into styled, executive-ready Excel billing statements in seconds. Save hours of weekly manual reporting and prevent spreadsheet transcription mistakes.",
+  "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl"
+}
