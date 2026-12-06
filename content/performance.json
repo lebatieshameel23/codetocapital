@@ -1,17 +1,17 @@
 {
-  "updated": "2026-12-05T11:16:18.627630+00:00",
-  "videos_scored": 49,
+  "updated": "2026-12-06T11:01:06.788808+00:00",
+  "videos_scored": 50,
   "pillar_weights": {
-    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.81,
+    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.83,
     "Spot duplicates or errors in business data with a few lines of pandas": 0.34,
-    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.75,
-    "Use an AI/LLM API call to classify, summarise or tag messy text": 0.39,
-    "Extract data from PDFs or text files you own with a short script": 1.84,
-    "Automate a boring spreadsheet or CSV task with Python": 1.18,
+    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.76,
+    "Use an AI/LLM API call to classify, summarise or tag messy text": 0.41,
+    "Extract data from PDFs or text files you own with a short script": 1.86,
+    "Automate a boring spreadsheet or CSV task with Python": 1.02,
     "Get an alert (Discord, Telegram or email) when a file or a page you are allowed to monitor changes": 0.39,
-    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.74,
-    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.58,
-    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.58,
+    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.75,
+    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.6,
+    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.61,
     "Rename, sort or clean up hundreds of files in one command": 1.08
   },
   "top": [
