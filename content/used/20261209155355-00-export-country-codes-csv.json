@@ -1,0 +1,52 @@
+{
+  "slug": "export-country-codes-csv",
+  "title": "Export Global Country Codes to CSV with Python",
+  "hook_text": "Say you pay $120/mo for country lists",
+  "description": "Stop manually maintaining country and territory lookup sheets for your checkout or tax workflows. This lightweight script pulls ISO alpha-2 codes and country names straight from an open public API into a clean CSV.",
+  "tags": [
+    "python",
+    "automation",
+    "csv",
+    "api",
+    "developer",
+    "business tools"
+  ],
+  "code": "import csv, requests\n\nu = \"https://restcountries.com/v3.1/all\"\ndata = requests.get(u).json()\nwith open(\"countries.csv\", \"w\") as f:\n    w = csv.writer(f)\n    w.writerow([\"Country\", \"Code\"])\n    for c in data:\n        n = c[\"name\"][\"common\"]\n        w.writerow([n, c[\"cca2\"]])",
+  "beats": [
+    {
+      "voice": "Say you pay someone eighty dollars a month to look up ISO country codes. That is nine hundred sixty dollars a year for copy-pasting.",
+      "reveal": 4,
+      "badge": "$80/mo = $960/yr",
+      "output": ""
+    },
+    {
+      "voice": "Instead, we query the free REST Countries API in four lines.",
+      "reveal": 7,
+      "badge": "REST Countries API",
+      "output": ""
+    },
+    {
+      "voice": "We open a CSV, add headers, and write each country name with its official two-letter code.",
+      "reveal": 10,
+      "badge": "Stream to CSV",
+      "output": ""
+    },
+    {
+      "voice": "Run it, and your complete country directory writes to disk instantly.",
+      "reveal": 10,
+      "badge": "Output generated",
+      "output": "wrote 250 countries.csv"
+    },
+    {
+      "voice": "Remember this public API has rate limits, so cache it locally instead of overpaying a contractor.",
+      "reveal": 10,
+      "badge": "Cache locally",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Export global country reference data from REST Countries API to CSV.\n\nProvides automated fetching of country names, 2-letter codes (cca2), 3-letter codes (cca3),\ncapitals, and populations with error handling, logging, and regional filtering.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport sys\nfrom pathlib import Path\nfrom typing import Dict, List, Optional\nimport requests\n\nAPI_BASE_URL = \"https://restcountries.com/v3.1\"\nDEFAULT_FIELDS = [\"name\", \"cca2\", \"cca3\", \"capital\", \"population\", \"region\"]\n\n\ndef setup_logger(verbose: bool) -> logging.Logger:\n    logger = logging.getLogger(\"country_exporter\")\n    level = logging.DEBUG if verbose else logging.INFO\n    logger.setLevel(level)\n    handler = logging.StreamHandler(sys.stdout)\n    handler.setLevel(level)\n    formatter = logging.Formatter(\n        \"[%(asctime)s] %(levelname)s: %(message)s\", datefmt=\"%H:%M:%S\"\n    )\n    handler.setFormatter(formatter)\n    logger.addHandler(handler)\n    return logger\n\n\ndef fetch_country_data(\n    region: Optional[str], timeout: int, logger: logging.Logger\n) -> List[Dict]:\n    if region:\n        endpoint = f\"{API_BASE_URL}/region/{region.lower().strip()}\"\n    else:\n        endpoint = f\"{API_BASE_URL}/all\"\n\n    params = {\"fields\": \",\".join(DEFAULT_FIELDS)}\n    logger.info(\"Requesting country data from %s\", endpoint)\n\n    try:\n        response = requests.get(endpoint, params=params, timeout=timeout)\n        response.raise_for_status()\n        records = response.json()\n        if not isinstance(records, list):\n            raise ValueError(f\"Unexpected API response structure: {type(records)}\")\n        logger.info(\"Successfully fetched %d records\", len(records))\n        return records\n    except requests.exceptions.Timeout:\n        logger.error(\"Request timed out after %d seconds.\", timeout)\n        raise\n    except requests.exceptions.RequestException as err:\n        logger.error(\"Network error fetching country data: %s\", err)\n        raise\n\n\ndef extract_rows(records: List[Dict]) -> List[Dict]:\n    rows = []\n    for item in records:\n        common_name = item.get(\"name\", {}).get(\"common\", \"Unknown\")\n        cca2 = item.get(\"cca2\", \"\")\n        cca3 = item.get(\"cca3\", \"\")\n        capitals = item.get(\"capital\", [])\n        capital_str = \", \".join(capitals) if isinstance(capitals, list) else \"\"\n        pop = item.get(\"population\", 0)\n        region = item.get(\"region\", \"\")\n\n        rows.append(\n            {\n                \"country_name\": common_name,\n                \"alpha2_code\": cca2,\n                \"alpha3_code\": cca3,\n                \"capital\": capital_str,\n                \"population\": pop,\n                \"region\": region,\n            }\n        )\n    rows.sort(key=lambda r: r[\"country_name\"])\n    return rows\n\n\ndef write_csv(rows: List[Dict], output_path: Path, logger: logging.Logger) -> None:\n    output_path.parent.mkdir(parents=True, exist_ok=True)\n    fieldnames = [\n        \"country_name\",\n        \"alpha2_code\",\n        \"alpha3_code\",\n        \"capital\",\n        \"population\",\n        \"region\",\n    ]\n\n    with open(output_path, \"w\", newline=\"\", encoding=\"utf-8\") as csvfile:\n        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)\n        writer.writeheader()\n        writer.writerows(rows)\n\n    logger.info(\"Exported %d rows to %s\", len(rows), output_path)\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(\n        description=\"Fetch global country reference data into a structured CSV.\"\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        type=Path,\n        default=Path(\"countries.csv\"),\n        help=\"Path to output CSV file (default: countries.csv)\",\n    )\n    parser.add_argument(\n        \"--region\",\n        \"-r\",\n        type=str,\n        default=None,\n        help=\"Optional region filter (e.g. europe, americas, asia, africa, oceania)\",\n    )\n    parser.add_argument(\n        \"--timeout\",\n        \"-t\",\n        type=int,\n        default=15,\n        help=\"HTTP request timeout in seconds (default: 15)\",\n    )\n    parser.add_argument(\n        \"--verbose\",\n        \"-v\",\n        action=\"store_true\",\n        help=\"Enable detailed debug logging\",\n    )\n\n    args = parser.parse_args()\n    logger = setup_logger(args.verbose)\n\n    try:\n        raw_data = fetch_country_data(args.region, args.timeout, logger)\n        rows = extract_rows(raw_data)\n        write_csv(rows, args.output, logger)\n        return 0\n    except Exception as exc:\n        logger.error(\"Execution failed: %s\", exc)\n        return 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8 or higher is installed.\n2. Install required package:\n   pip install requests\n3. Run tool.py with default settings:\n   python tool.py\n\nHOW IT WORKS\ntool.py queries the official, open REST Countries API endpoint (v3.1). It requests standard geographic and administrative fields: common country name, ISO 3166-1 alpha-2 code, alpha-3 code, primary capital cities, population, and global region. It parses the incoming JSON, sorts countries alphabetically by common name, and outputs a cleanly structured UTF-8 encoded CSV file ready for database seeding, form dropdowns, or shipping rule tables.\n\nADAPTING IT\n- Filter by region directly via CLI: python tool.py --region europe --output europe.csv\n- Specify custom destination paths: python tool.py -o ./data/shipping_zones.csv\n- Increase the network timeout for slow connections: python tool.py --timeout 30\n- Enable debug output during troubleshooting: python tool.py --verbose\n\nLIMITATIONS\nThe REST Countries service is a free community-supported API without commercial uptime SLAs. It is intended for batch extraction and local caching rather than real-time synchronous querying inside high-concurrency production checkout paths.\n\nSUPPORT\nDistributed under the MIT license without warranty of any kind. Verify extracted dataset codes against your local tax and logistics carrier specifications before deploying to production.",
+  "product_name": "Country Code and Territory Reference Exporter",
+  "product_blurb": "Extracts standardized global ISO country codes, capitals, and regions directly into structured CSVs using open data APIs. Built for developers and operations teams who need reliable country mapping tables without manual data entry.",
+  "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet"
+}

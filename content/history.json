@@ -60,7 +60,8 @@
     "2026-12-02T18:00:00+02:00": "8lku9FJ8Jrc",
     "2026-12-05T12:00:00+02:00": "w5yJKlmIVMI",
     "2026-12-06T12:00:00+02:00": "DzwgygIvsK8",
-    "2026-12-06T18:00:00+02:00": "A8SCQEW5uZw"
+    "2026-12-06T18:00:00+02:00": "A8SCQEW5uZw",
+    "2026-12-10T12:00:00+02:00": "w3YJki0nA1s"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -433,6 +434,13 @@
       "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)",
       "ep": 53,
       "publishAt": "2026-12-06T16:00:00.000Z"
+    },
+    "w3YJki0nA1s": {
+      "slug": "export-country-codes-csv",
+      "title": "Export Global Country Codes to CSV with Python",
+      "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet",
+      "ep": 54,
+      "publishAt": "2026-12-10T10:00:00.000Z"
     }
   },
   "replied": []
