@@ -1,0 +1,52 @@
+{
+  "slug": "reconcile-po-delivery-receipts-python",
+  "title": "Reconcile Purchase Orders Against Delivery Receipts in Python",
+  "hook_text": "Catch short shipments in 1 second",
+  "description": "Reconcile purchase orders against warehouse delivery receipts using pandas to catch supplier shortages immediately. Includes a production-ready CLI script that aggregates shipments and exports discrepancy reports.",
+  "tags": [
+    "python",
+    "pandas",
+    "spreadsheets",
+    "inventory",
+    "automation",
+    "accounting"
+  ],
+  "code": "import pandas as pd\n\npo = pd.read_csv(\"po.csv\")\nrc = pd.read_csv(\"received.csv\")\nm = po.merge(rc, on=\"sku\", how=\"left\")\nm[\"received\"] = m[\"received\"].fillna(0)\nshort = m[m[\"ordered\"] > m[\"received\"]]\nshort.to_csv(\"shortages.csv\", index=False)\nprint(f\"Flagged {len(short)} shortages\")",
+  "beats": [
+    {
+      "voice": "Catching short shipments across your purchase orders takes less than a second.",
+      "reveal": 0,
+      "badge": "INSTANT PO AUDIT",
+      "output": "Flagged 3 shortages"
+    },
+    {
+      "voice": "Load your original purchase orders and incoming delivery receipts using pandas.",
+      "reveal": 4,
+      "badge": "LOAD BOTH CSVs",
+      "output": ""
+    },
+    {
+      "voice": "Left join both tables on SKU and replace missing deliveries with zero instead of broken formulas.",
+      "reveal": 6,
+      "badge": "LEFT JOIN ON SKU",
+      "output": ""
+    },
+    {
+      "voice": "Filter for any item where ordered exceeds received, then export the exact shortages to CSV.",
+      "reveal": 9,
+      "badge": "EXPORT SHORTAGES",
+      "output": "Flagged 3 shortages"
+    },
+    {
+      "voice": "This requires unique SKUs without duplicate delivery rows, but it prevents overpaying vendors because...",
+      "reveal": 9,
+      "badge": "ONE LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"tool.py - Reconcile purchase orders against delivery receipts.\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport sys\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Audit purchase orders against warehouse receipts to identify short shipments.\"\n    )\n    parser.add_argument(\n        \"--po\",\n        required=True,\n        type=Path,\n        help=\"Path to the purchase order CSV file.\",\n    )\n    parser.add_argument(\n        \"--receipts\",\n        required=True,\n        type=Path,\n        help=\"Path to the delivery receipts CSV file.\",\n    )\n    parser.add_argument(\n        \"--output\",\n        default=Path(\"shortages.csv\"),\n        type=Path,\n        help=\"Destination path for discrepancy CSV (default: shortages.csv).\",\n    )\n    parser.add_argument(\n        \"--sku-col\",\n        default=\"sku\",\n        help=\"Column name for item identifier / SKU (default: sku).\",\n    )\n    parser.add_argument(\n        \"--ordered-col\",\n        default=\"ordered\",\n        help=\"Column name for ordered quantity (default: ordered).\",\n    )\n    parser.add_argument(\n        \"--received-col\",\n        default=\"received\",\n        help=\"Column name for received quantity (default: received).\",\n    )\n    return parser.parse_args()\n\n\ndef reconcile_orders(\n    po_path: Path,\n    receipts_path: Path,\n    output_path: Path,\n    sku_col: str,\n    ordered_col: str,\n    received_col: str,\n) -> int:\n    if not po_path.is_file():\n        logging.error(\"Purchase order file not found: %s\", po_path)\n        return 1\n    if not receipts_path.is_file():\n        logging.error(\"Delivery receipts file not found: %s\", receipts_path)\n        return 1\n\n    try:\n        po_df = pd.read_csv(po_path)\n        rc_df = pd.read_csv(receipts_path)\n    except Exception as exc:\n        logging.error(\"Failed reading input files: %s\", exc)\n        return 1\n\n    for df, name, cols in [\n        (po_df, \"Purchase Orders\", [sku_col, ordered_col]),\n        (rc_df, \"Receipts\", [sku_col, received_col]),\n    ]:\n        missing = [c for c in cols if c not in df.columns]\n        if missing:\n            logging.error(\"%s missing required columns: %s\", name, missing)\n            return 1\n\n    # Aggregate multiple delivery batches by SKU if present\n    rc_grouped = (\n        rc_df.groupby(sku_col, as_index=False)[received_col]\n        .sum()\n    )\n\n    merged = po_df.merge(rc_grouped, on=sku_col, how=\"left\")\n    merged[received_col] = merged[received_col].fillna(0)\n    merged[\"shortage_qty\"] = merged[ordered_col] - merged[received_col]\n\n    shortages = merged[merged[\"shortage_qty\"] > 0].copy()\n\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        shortages.to_csv(output_path, index=False)\n    except Exception as exc:\n        logging.error(\"Failed writing output file: %s\", exc)\n        return 1\n\n    total_po = len(po_df)\n    total_short = len(shortages)\n    total_units_missing = int(shortages[\"shortage_qty\"].sum()) if total_short else 0\n\n    logging.info(\"Audited %d purchase order line items.\", total_po)\n    logging.info(\n        \"Identified %d line items with shortages (%d total units missing).\",\n        total_short,\n        total_units_missing,\n    )\n    logging.info(\"Discrepancy report saved to: %s\", output_path)\n    return 0\n\n\ndef main() -> None:\n    args = parse_args()\n    exit_code = reconcile_orders(\n        po_path=args.po,\n        receipts_path=args.receipts,\n        output_path=args.output,\n        sku_col=args.sku_col,\n        ordered_col=args.ordered_col,\n        received_col=args.received_col,\n    )\n    sys.exit(exit_code)\n\n\nif __name__ == \"__main__\":\n    main()",
+  "kit_readme": "PO SHORTAGE RECONCILER KIT\n\nSETUP\n1. Ensure Python 3.8+ is installed on your machine.\n2. Install the required pandas dependency:\n   pip install pandas\n3. Place tool.py in your project folder or scripts path.\n\nHOW IT WORKS\nRun tool.py from your terminal, passing your purchase order CSV and warehouse receipts CSV:\n\n   python tool.py --po po.csv --receipts received.csv --output audit.csv\n\nThe script:\n- Validates headers and files before processing.\n- Automatically aggregates partial shipments if the same SKU appears on multiple delivery rows.\n- Computes remaining balance (ordered - received) for every SKU.\n- Outputs all short shipments and missing quantities into a clean discrepancy CSV.\n\nADAPTING IT\n- Custom Column Names: If your files use different headers (e.g. \"ItemCode\" and \"Qty\"), specify them directly:\n   python tool.py --po po.csv --receipts rc.csv --sku-col ItemCode --ordered-col Qty --received-col Delivered\n- Over-shipments: Change the filter in reconcile_orders to flag over-deliveries by filtering for shortage_qty < 0.\n\nLIMITATIONS\n- Assumes both files use standard UTF-8 encoded CSV format.\n- Does not automatically match blurred barcodes or misentered SKU variations (requires exact SKU string match).\n\nSUPPORT\nProvided as-is without warranty. Modify freely for your internal workflow.",
+  "product_name": "PO & Delivery Discrepancy Reconciler",
+  "product_blurb": "Automate purchase order audits by matching vendor delivery slips against original order sheets in seconds. Pinpoint short shipments, aggregate multi-batch receipts, and export clean discrepancy logs without manual spreadsheet lookups.",
+  "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)"
+}

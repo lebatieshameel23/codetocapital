@@ -1,0 +1,52 @@
+{
+  "slug": "archive-stale-files-older-than-90-days-python",
+  "title": "Archive Files Older Than 90 Days with Python",
+  "hook_text": "Say you pay $250/mo to move old files",
+  "description": "Automate shared folder cleanups by moving stale files older than 90 days into an archive folder. Built using Python's standard library with zero external dependencies.",
+  "tags": [
+    "python",
+    "automation",
+    "file management",
+    "sysadmin",
+    "productivity",
+    "office automation"
+  ],
+  "code": "from pathlib import Path\nimport shutil, time\ndst = Path(\"archive\")\ndst.mkdir(exist_ok=True)\nlimit = time.time() - 90 * 86400\nfor f in Path(\"inbox\").iterdir():\n    if not f.is_file(): continue\n    if f.stat().st_mtime < limit:\n        shutil.move(f, dst / f.name)\nprint(\"archived stale files\")",
+  "beats": [
+    {
+      "voice": "Say you pay someone $250 a month to manually move stale files. That is $3,000 a year for dragging icons across a screen.",
+      "reveal": 2,
+      "badge": "$250/mo = $3,000/yr",
+      "output": ""
+    },
+    {
+      "voice": "Python handles this using built-in path and time tools.",
+      "reveal": 4,
+      "badge": "Built-in Pathlib",
+      "output": ""
+    },
+    {
+      "voice": "We create an archive folder and compute a cutoff timestamp ninety days in the past.",
+      "reveal": 5,
+      "badge": "90-Day Timestamp Cutoff",
+      "output": ""
+    },
+    {
+      "voice": "The loop checks every file in your inbox and relocates anything untouched past the deadline.",
+      "reveal": 10,
+      "badge": "Files Archived",
+      "output": "archived stale files"
+    },
+    {
+      "voice": "This checks modified dates rather than read access, saving serious cash every single week...",
+      "reveal": 10,
+      "badge": "Modified Date Only",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Archive stale files based on age into a designated folder.\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport logging\nimport shutil\nimport sys\nimport time\nfrom pathlib import Path\n\n\ndef parse_args(args: list[str] | None = None) -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Archive files older than a specified number of days.\"\n    )\n    parser.add_argument(\n        \"--source\",\n        \"-s\",\n        type=Path,\n        default=Path(\"inbox\"),\n        help=\"Source directory to scan for stale files (default: 'inbox').\",\n    )\n    parser.add_argument(\n        \"--dest\",\n        \"-d\",\n        type=Path,\n        default=Path(\"archive\"),\n        help=\"Destination directory for archived files (default: 'archive').\",\n    )\n    parser.add_argument(\n        \"--days\",\n        type=int,\n        default=90,\n        help=\"Age threshold in days (default: 90).\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Preview file moves without making actual filesystem changes.\",\n    )\n    parser.add_argument(\n        \"--recursive\",\n        \"-r\",\n        action=\"store_true\",\n        help=\"Scan subdirectories recursively.\",\n    )\n    parser.add_argument(\n        \"--extensions\",\n        \"-e\",\n        nargs=\"*\",\n        default=[],\n        help=\"Filter by extensions, e.g. .pdf .csv (default: all files).\",\n    )\n    parser.add_argument(\n        \"--verbose\",\n        \"-v\",\n        action=\"store_true\",\n        help=\"Enable debug logging output.\",\n    )\n    return parser.parse_args(args)\n\n\ndef setup_logger(verbose: bool) -> logging.Logger:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(\n        level=level,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%Y-%m-%d %H:%M:%S\",\n    )\n    return logging.getLogger(\"archiver\")\n\n\ndef get_target_files(source: Path, recursive: bool) -> list[Path]:\n    if recursive:\n        return [p for p in source.rglob(\"*\") if p.is_file()]\n    return [p for p in source.iterdir() if p.is_file()]\n\n\ndef run_archive(\n    source: Path,\n    dest: Path,\n    days: int,\n    dry_run: bool,\n    recursive: bool,\n    extensions: list[str],\n    logger: logging.Logger,\n) -> int:\n    if not source.exists() or not source.is_dir():\n        logger.error(\"Source directory does not exist: %s\", source)\n        return 1\n\n    normalized_exts = {e.lower() if e.startswith(\".\") else f\".{e.lower()}\" for e in extensions}\n    cutoff_time = time.time() - (days * 86400)\n\n    if not dry_run:\n        dest.mkdir(parents=True, exist_ok=True)\n\n    try:\n        files = get_target_files(source, recursive)\n    except OSError as err:\n        logger.error(\"Failed to read source directory: %s\", err)\n        return 1\n\n    moved_count = 0\n    skipped_count = 0\n\n    for file_path in files:\n        if normalized_exts and file_path.suffix.lower() not in normalized_exts:\n            continue\n\n        try:\n            mtime = file_path.stat().st_mtime\n        except OSError as err:\n            logger.warning(\"Could not read stats for %s: %s\", file_path, err)\n            continue\n\n        if mtime < cutoff_time:\n            target_path = dest / file_path.name\n            if target_path.exists():\n                logger.warning(\"Target file already exists, skipping: %s\", target_path)\n                skipped_count += 1\n                continue\n\n            if dry_run:\n                logger.info(\"[DRY RUN] Would move %s -> %s\", file_path, target_path)\n            else:\n                try:\n                    shutil.move(str(file_path), str(target_path))\n                    logger.info(\"Moved %s -> %s\", file_path, target_path)\n                except OSError as err:\n                    logger.error(\"Error moving %s: %s\", file_path, err)\n                    continue\n            moved_count += 1\n\n    action_label = \"Would archive\" if dry_run else \"Archived\"\n    logger.info(\"Complete. %s %d files (skipped: %d).\", action_label, moved_count, skipped_count)\n    return 0\n\n\ndef main() -> None:\n    args = parse_args()\n    logger = setup_logger(args.verbose)\n    if args.dry_run:\n        logger.info(\"Running in DRY RUN mode. No files will be moved.\")\n    status = run_archive(\n        source=args.source,\n        dest=args.dest,\n        days=args.days,\n        dry_run=args.dry_run,\n        recursive=args.recursive,\n        extensions=args.extensions,\n        logger=logger,\n    )\n    sys.exit(status)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8 or newer is installed on your computer.\n2. Place tool.py in your project directory or somewhere in your PATH.\n3. No third-party packages are required; this tool runs entirely on the Python standard library.\n\nHOW IT WORKS\nRun the script from your terminal:\n    python tool.py --dry-run\nBy default, tool.py inspects files in the 'inbox' directory, checks their last modified timestamp against a 90-day cutoff, and relocates matching files to 'archive/'.\nUsing the --dry-run flag prints every candidate file move to your console without touching the filesystem.\nWhen you are satisfied with the preview, run without the flag:\n    python tool.py --source /path/to/downloads --dest /path/to/archive --days 60\n\nADAPTING IT\n- Filter by file types: Add `--extensions .pdf .xlsx .csv` to only move specific document formats.\n- Scan nested subfolders: Pass `--recursive` to locate stale files across deep folder trees.\n- Automate scheduling: Use Windows Task Scheduler or a Linux/macOS cron job to execute tool.py weekly.\n\nLIMITATIONS\n- File modification times (st_mtime) reflect the last time a file's content was saved, not when it was opened or read. Opening a file without editing will not refresh its age.\n- Files with identical names in the destination folder are skipped by default to prevent accidental overwrites.\n- Cross-filesystem moves across different network volumes or drives fall back to copy-and-delete operations, which may take longer on large files.\n\nSUPPORT\nProvided as-is without warranty. For custom automation consulting or workflow questions, reach out via the CodeToCapital project portal.",
+  "product_name": "Stale File Auto-Archiver CLI",
+  "product_blurb": "A command-line Python script that moves files older than a configurable number of days into an organized archive folder. Includes dry-run safety, recursive scanning, file extension filtering, and detailed audit logging.",
+  "pillar": "Rename, sort or clean up hundreds of files in one command"
+}

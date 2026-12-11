@@ -1,18 +1,18 @@
 {
-  "updated": "2026-12-10T17:23:08.542540+00:00",
+  "updated": "2026-12-11T18:55:22.414973+00:00",
   "videos_scored": 53,
   "pillar_weights": {
-    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.62,
-    "Spot duplicates or errors in business data with a few lines of pandas": 0.35,
-    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.7,
-    "Use an AI/LLM API call to classify, summarise or tag messy text": 0.42,
-    "Extract data from PDFs or text files you own with a short script": 1.9,
-    "Automate a boring spreadsheet or CSV task with Python": 1.04,
-    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.58,
+    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.65,
+    "Spot duplicates or errors in business data with a few lines of pandas": 0.34,
+    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.69,
+    "Use an AI/LLM API call to classify, summarise or tag messy text": 0.41,
+    "Extract data from PDFs or text files you own with a short script": 1.92,
+    "Automate a boring spreadsheet or CSV task with Python": 1.03,
+    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.57,
     "Get an alert (Discord, Telegram or email) when a file or a page you are allowed to monitor changes": 0.4,
-    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.77,
-    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.63,
-    "Rename, sort or clean up hundreds of files in one command": 1.1
+    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.76,
+    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.62,
+    "Rename, sort or clean up hundreds of files in one command": 1.09
   },
   "top": [
     "Build Weekly Excel Reports with 10 Lines of Python",

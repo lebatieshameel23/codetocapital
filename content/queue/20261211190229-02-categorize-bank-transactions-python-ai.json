@@ -1,0 +1,52 @@
+{
+  "slug": "categorize-bank-transactions-python-ai",
+  "title": "Categorize Bank Transactions with Python and Local AI",
+  "hook_text": "Automate Messy Bank Tagging in Python",
+  "description": "Stop manually labeling raw bank memos and expense descriptions before Friday closing. This Python script connects to a local Ollama model to classify transaction strings automatically without sending your financial data to cloud APIs.",
+  "tags": [
+    "python",
+    "automation",
+    "ollama",
+    "bookkeeping",
+    "smallbusiness",
+    "expenses"
+  ],
+  "code": "import requests\nurl = \"http://localhost:11434/api/generate\"\nfor tx in [\"UBER\", \"AWS BILL\", \"STAPLES\"]:\n    p = f\"Pick 1 word category for: {tx}\"\n    body = {\"model\": \"llama3.2\",\n            \"prompt\": p, \"stream\": False}\n    res = requests.post(url, json=body)\n    cat = res.json()[\"response\"].strip()\n    print(f\"{tx} -> {cat}\")",
+  "beats": [
+    {
+      "voice": "This task eats an hour every Friday: sorting messy bank transactions into expense buckets. Here is how to make it one command.",
+      "reveal": 0,
+      "badge": "FRIDAY EXPENSE SORT",
+      "output": ""
+    },
+    {
+      "voice": "Point Python to a local Ollama model. No API keys, zero fees, and your financial data stays on your machine.",
+      "reveal": 2,
+      "badge": "LOCAL LLM (OLLAMA)",
+      "output": ""
+    },
+    {
+      "voice": "Pass each cryptic vendor string into a short prompt asking for a single-word accounting category.",
+      "reveal": 6,
+      "badge": "ONE-WORD PROMPT",
+      "output": ""
+    },
+    {
+      "voice": "Post it, strip the response, and your terminal prints clean categories instantly.",
+      "reveal": 9,
+      "badge": "SORTED RESULTS",
+      "output": "UBER -> Travel"
+    },
+    {
+      "voice": "Local models can occasionally misread obscure vendors, but it beats doing this line by line...",
+      "reveal": 9,
+      "badge": "VERIFY OBSCURE NAMES",
+      "output": "STAPLES -> Supplies"
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Categorize bank transaction CSVs using a local Ollama model.\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport os\nimport sys\nimport requests\n\nDEFAULT_CATEGORIES = [\n    \"Travel\", \"Software\", \"Office Supplies\",\n    \"Meals\", \"Utilities\", \"Advertising\", \"Other\"\n]\n\ndef parse_args():\n    parser = argparse.ArgumentParser(\n        description=\"Classify bank transaction memos in a CSV with local AI.\"\n    )\n    parser.add_argument(\"input_csv\", help=\"Path to source CSV file\")\n    parser.add_argument(\"-o\", \"--output\", default=\"categorized.csv\",\n                        help=\"Output CSV path (default: categorized.csv)\")\n    parser.add_argument(\"-c\", \"--column\", default=\"Description\",\n                        help=\"Column name containing transaction memos\")\n    parser.add_argument(\"-m\", \"--model\", default=\"llama3.2\",\n                        help=\"Ollama model name (default: llama3.2)\")\n    parser.add_argument(\"-u\", \"--url\", default=\"http://localhost:11434\",\n                        help=\"Ollama base URL\")\n    parser.add_argument(\"--dry-run\", action=\"store_true\",\n                        help=\"Classify first 3 rows and print without saving\")\n    parser.add_argument(\"-v\", \"--verbose\", action=\"store_true\",\n                        help=\"Show debug logging\")\n    return parser.parse_args()\n\ndef get_category(memo, allowed, model, base_url):\n    prompt = (\n        f\"Assign exactly one category from this list: {', '.join(allowed)}.\\n\"\n        f\"Transaction: {memo}\\n\"\n        f\"Return ONLY the category name and nothing else.\"\n    )\n    endpoint = f\"{base_url.rstrip('/')}/api/generate\"\n    payload = {\n        \"model\": model,\n        \"prompt\": prompt,\n        \"stream\": False\n    }\n    response = requests.post(endpoint, json=payload, timeout=30)\n    response.raise_for_status()\n    raw = response.json().get(\"response\", \"\").strip()\n    # Fallback matching\n    for cat in allowed:\n        if cat.lower() in raw.lower():\n            return cat\n    return \"Other\"\n\ndef main():\n    args = parse_args()\n    logging.basicConfig(\n        level=logging.DEBUG if args.verbose else logging.INFO,\n        format=\"%(levelname)s: %(message)s\"\n    )\n\n    if not os.path.exists(args.input_csv):\n        logging.error(\"Input file not found: %s\", args.input_csv)\n        sys.exit(1)\n\n    # Test Ollama connection\n    try:\n        test = requests.get(f\"{args.url.rstrip('/')}/api/tags\", timeout=5)\n        test.raise_for_status()\n    except Exception as exc:\n        logging.error(\"Could not reach Ollama at %s. Ensure Ollama is running. (%s)\", args.url, exc)\n        sys.exit(1)\n\n    rows = []\n    with open(args.input_csv, mode=\"r\", encoding=\"utf-8\", errors=\"replace\") as f:\n        reader = csv.DictReader(f)\n        if args.column not in reader.fieldnames:\n            logging.error(\"Column '%s' not found. Available: %s\", args.column, reader.fieldnames)\n            sys.exit(1)\n        fieldnames = list(reader.fieldnames)\n        if \"Category\" not in fieldnames:\n            fieldnames.append(\"Category\")\n        for row in reader:\n            rows.append(row)\n\n    target_rows = rows[:3] if args.dry_run else rows\n    logging.info(\"Processing %d transactions...\", len(target_rows))\n\n    for idx, row in enumerate(target_rows, start=1):\n        memo = row.get(args.column, \"\").strip()\n        if not memo:\n            row[\"Category\"] = \"Unknown\"\n            continue\n        try:\n            cat = get_category(memo, DEFAULT_CATEGORIES, args.model, args.url)\n            row[\"Category\"] = cat\n            logging.info(\"[%d/%d] %s -> %s\", idx, len(target_rows), memo, cat)\n        except Exception as err:\n            logging.warning(\"Failed row %d ('%s'): %s\", idx, memo, err)\n            row[\"Category\"] = \"Error\"\n\n    if args.dry_run:\n        print(\"\\n--- DRY RUN PREVIEW ---\")\n        for r in target_rows:\n            print(f\"{r[args.column]} -> {r.get('Category')}\")\n        print(\"Dry run complete. No file written.\")\n        return\n\n    with open(args.output, mode=\"w\", encoding=\"utf-8\", newline=\"\") as f:\n        writer = csv.DictWriter(f, fieldnames=fieldnames)\n        writer.writeheader()\n        writer.writerows(rows)\n\n    logging.info(\"Done. Wrote %d categorized rows to %s\", len(rows), args.output)\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. Install the requests package:\n   pip install requests\n3. Install Ollama from https://ollama.com and pull a lightweight model:\n   ollama pull llama3.2\n4. Start Ollama (usually runs automatically in the background on port 11434).\n\nHOW IT WORKS\ntool.py reads any CSV containing bank transaction or expense data. It extracts each memo line, queries your local Ollama instance with a targeted classification prompt, and restricts the answer to standard expense buckets (Travel, Software, Supplies, Meals, etc.). The enriched output is saved to a new CSV file with an added 'Category' column.\n\nRun a dry-run test first:\npython tool.py bank_export.csv --dry-run\n\nProcess your full file:\npython tool.py bank_export.csv -o categorized.csv -c \"Description\"\n\nADAPTING IT\n- Custom categories: Edit DEFAULT_CATEGORIES in tool.py to match your company's chart of accounts.\n- Different models: Use '-m mistral' or any model you have installed locally in Ollama.\n- Custom server: If Ollama runs on a local network machine, use '-u http://192.168.1.50:11434'.\n\nLIMITATIONS\n- Local model speed depends on your hardware (CPU/GPU). Larger batches may take several minutes.\n- Small models can occasionally misclassify ambiguous transaction strings (e.g., 'SQ *MART' could be groceries or hardware).\n- Requires Ollama to be running locally before executing the script.\n\nSUPPORT\nThis script is provided as-is without warranty. Test with '--dry-run' on sample data before relying on it for accounting closes.\n",
+  "product_name": "Local AI Bank Transaction Categorizer",
+  "product_blurb": "Automatically classify raw credit card and bank export CSVs using your local Ollama instance. Keep sensitive financial memos entirely on your own machine without paying third-party API fees.",
+  "pillar": "Use an AI/LLM API call to classify, summarise or tag messy text"
+}

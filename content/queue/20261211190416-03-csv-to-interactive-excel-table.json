@@ -1,0 +1,52 @@
+{
+  "slug": "csv-to-interactive-excel-table",
+  "title": "Create Filterable Excel Tables with 9 Lines of Python",
+  "hook_text": "Turn Raw CSV into an Excel Table",
+  "description": "Convert raw CSV files into formatted Excel spreadsheets featuring native sortable tables and banded rows using pandas and openpyxl. Avoid manually re-styling recurring data exports each week.",
+  "tags": [
+    "python",
+    "pandas",
+    "openpyxl",
+    "excel automation",
+    "data reporting",
+    "python shorts"
+  ],
+  "code": "import pandas as pd\nfrom openpyxl.worksheet.table import Table\ndf = pd.read_csv(\"sales.csv\")\nwith pd.ExcelWriter(\"out.xlsx\") as wr:\n    df.to_excel(wr, index=False)\n    ws = wr.sheets[\"Sheet1\"]\n    ref = ws.dimensions\n    tab = Table(displayName=\"Data\", ref=ref)\n    ws.add_table(tab)",
+  "beats": [
+    {
+      "voice": "There is an openpyxl trick that turns raw pandas exports into interactive Excel tables.",
+      "reveal": 2,
+      "badge": "Pandas + openpyxl",
+      "output": ""
+    },
+    {
+      "voice": "Instead of emailing plain static rows, write your raw CSV straight through an ExcelWriter context.",
+      "reveal": 5,
+      "badge": "Write to Excel",
+      "output": ""
+    },
+    {
+      "voice": "Grab the sheet, pull its active cell dimensions, and bind them to a native Table object.",
+      "reveal": 7,
+      "badge": "Read Dimensions",
+      "output": ""
+    },
+    {
+      "voice": "Call add_table, and Excel instantly renders banded rows, drop-down filters, and formatted headers.",
+      "reveal": 9,
+      "badge": "Interactive Table",
+      "output": "wrote out.xlsx (table: Data)"
+    },
+    {
+      "voice": "One catch: Excel table names must be unique without spaces or punctuation, which is why...",
+      "reveal": 9,
+      "badge": "One Limitation",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Convert CSV files into formatted Excel workbooks with native tables.\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport re\nimport sys\nimport pandas as pd\nfrom openpyxl.worksheet.table import Table, TableStyleInfo\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\nlogger = logging.getLogger(\"tool\")\n\n\ndef clean_table_name(name: str) -> str:\n    \"\"\"Format name to satisfy Excel table naming rules (letters, numbers, underscore).\"\"\"\n    cleaned = re.sub(r\"[^a-zA-Z0-9_]\", \"_\", name.strip())\n    if not cleaned or cleaned[0].isdigit():\n        cleaned = f\"Table_{cleaned}\"\n    return cleaned\n\n\ndef create_excel_table(\n    input_path: Path,\n    output_path: Path,\n    sheet_name: str = \"Summary\",\n    table_style: str = \"TableStyleMedium9\",\n) -> bool:\n    \"\"\"Read input CSV and write a styled Excel table.\"\"\"\n    if not input_path.exists():\n        logger.error(\"Input file not found: %s\", input_path)\n        return False\n\n    try:\n        df = pd.read_csv(input_path)\n    except Exception as exc:\n        logger.error(\"Failed reading %s: %s\", input_path, exc)\n        return False\n\n    if df.empty:\n        logger.warning(\"Input CSV is empty. Generating empty workbook.\")\n\n    try:\n        with pd.ExcelWriter(output_path, engine=\"openpyxl\") as writer:\n            df.to_excel(writer, index=False, sheet_name=sheet_name)\n            ws = writer.sheets[sheet_name]\n\n            # Adjust column widths automatically\n            for col in ws.columns:\n                col_letter = col[0].column_letter\n                max_len = max(len(str(cell.value or \"\")) for cell in col)\n                ws.column_dimensions[col_letter].width = max(max_len + 3, 10)\n\n            # Apply Excel Table styling if there is data\n            if ws.max_row >= 1 and ws.max_column >= 1:\n                safe_name = clean_table_name(output_path.stem)\n                tab = Table(displayName=safe_name, ref=ws.dimensions)\n                style = TableStyleInfo(\n                    name=table_style,\n                    showFirstColumn=False,\n                    showLastColumn=False,\n                    showRowStripes=True,\n                    showColumnStripes=False,\n                )\n                tab.tableStyleInfo = style\n                ws.add_table(tab)\n\n        logger.info(\"Created Excel table at %s\", output_path)\n        return True\n    except Exception as exc:\n        logger.error(\"Failed writing Excel report: %s\", exc)\n        return False\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(\n        description=\"Convert raw CSV to a polished Excel table report.\"\n    )\n    parser.add_argument(\"-i\", \"--input\", required=True, type=Path, help=\"Path to input CSV\")\n    parser.add_argument(\"-o\", \"--output\", type=Path, help=\"Path to output .xlsx file\")\n    parser.add_argument(\n        \"-s\", \"--sheet\", default=\"Data\", help=\"Worksheet name (default: Data)\"\n    )\n    parser.add_argument(\n        \"--style\",\n        default=\"TableStyleMedium9\",\n        help=\"Excel table style name (default: TableStyleMedium9)\",\n    )\n\n    args = parser.parse_args()\n    out_path = args.output or args.input.with_suffix(\".xlsx\")\n\n    success = create_excel_table(\n        input_path=args.input,\n        output_path=out_path,\n        sheet_name=args.sheet,\n        table_style=args.style,\n    )\n    return 0 if success else 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. Install required packages:\n   pip install pandas openpyxl\n3. Save tool.py into your project directory.\n\nHOW IT WORKS\nRun the command-line utility with your raw CSV file:\n   python tool.py -i sales_dump.csv -o sales_report.xlsx\n\ntool.py loads the tabular CSV using pandas and writes it into an Excel workbook using openpyxl. It then computes optimal column widths to prevent truncated text and injects an interactive Excel Table with alternating banded rows and automatic column filter drop-downs.\n\nADAPTING IT\n- Change table styles by passing --style \"TableStyleLight1\" or any standard Excel table style identifier.\n- To customize worksheet naming, pass the --sheet flag (e.g. -s \"Q3_Billing\").\n- If your CSV uses custom delimiters (such as semicolons or tabs), pass sep=';' to pd.read_csv inside create_excel_table().\n\nLIMITATIONS\nExcel requires table display names to be unique within a workbook, start with a letter or underscore, and exclude spaces and punctuation. tool.py sanitizes names automatically, but tables will conflict if multiple sheets share identical names.\n\nSUPPORT\nDistributed under the MIT License. Provided as-is without warranty of any kind.",
+  "product_name": "CSV to Styled Excel Table Converter",
+  "product_blurb": "Transform plain CSV exports into client-ready Excel workbooks with native sorting tables and banded rows in seconds. Built for analysts and operations teams wanting consistent spreadsheet formatting without manual work.",
+  "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl"
+}

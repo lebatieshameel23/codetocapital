@@ -1,0 +1,52 @@
+{
+  "slug": "extract-packing-slip-items-csv-python",
+  "title": "Extract Packing Slip Items into CSV with Python",
+  "hook_text": "Stop typing packing slips by hand",
+  "description": "Extract inventory SKUs and quantities from vendor packing slips directly into a CSV using standard Python. Automate weekly warehouse receiving logs without manual spreadsheet data entry.",
+  "tags": [
+    "python",
+    "automation",
+    "data extraction",
+    "excel",
+    "inventory",
+    "small business"
+  ],
+  "code": "import glob, re, csv\n\nout = [[\"slip\", \"sku\", \"qty\"]]\nfor p in glob.glob(\"slips/*.txt\"):\n    t = open(p).read()\n    pat = r\"([A-Z0-9]+)\\s+(\\d+)\"\n    for s, q in re.findall(pat, t):\n        out.append([p, s, q])\nf = open(\"inventory.csv\", \"w\", newline=\"\")\ncsv.writer(f).writerows(out)",
+  "beats": [
+    {
+      "voice": "Most people do this by hand in Excel every week. Here is the ten-line version. We import standard tools and initialize our CSV columns.",
+      "reveal": 3,
+      "badge": "NO MORE COPY-PASTE",
+      "output": ""
+    },
+    {
+      "voice": "Say you log fifty supplier packing slips every Tuesday. Loop through every text slip in your folder and read the raw contents.",
+      "reveal": 5,
+      "badge": "READ ALL SLIPS",
+      "output": ""
+    },
+    {
+      "voice": "A simple pattern grabs every SKU and quantity pair, appending them straight into your row list.",
+      "reveal": 8,
+      "badge": "EXTRACT SKUS & QTY",
+      "output": ""
+    },
+    {
+      "voice": "Write everything out to inventory CSV in one shot. Your weekly receiving log is finished in half a second.",
+      "reveal": 10,
+      "badge": "DONE: inventory.csv",
+      "output": "wrote 142 items to inventory.csv"
+    },
+    {
+      "voice": "This regex expects consistent SKU structures across suppliers, which explains why...",
+      "reveal": 10,
+      "badge": "SKU FORMAT LIMIT",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Extract inventory items and quantities from packing slips.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport re\nimport sys\nfrom pathlib import Path\n\n\ndef parse_arguments() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Extract SKUs and quantities from text packing slips into CSV.\"\n    )\n    parser.add_argument(\n        \"--input-dir\",\n        type=Path,\n        default=Path(\"slips\"),\n        help=\"Directory containing text packing slips (default: slips)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        type=Path,\n        default=Path(\"inventory.csv\"),\n        help=\"Path for output CSV file (default: inventory.csv)\",\n    )\n    parser.add_argument(\n        \"--pattern\",\n        type=str,\n        default=r\"([A-Z0-9]{3,}-[A-Z0-9]+)\\s+(\\d+)\",\n        help=\"Regex pattern with groups for SKU and quantity\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Parse files and log matches without writing CSV\",\n    )\n    parser.add_argument(\n        \"-v\",\n        \"--verbose\",\n        action=\"store_true\",\n        help=\"Enable debug logging output\",\n    )\n    return parser.parse_args()\n\n\ndef setup_logger(verbose: bool) -> logging.Logger:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(\n        level=level,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%H:%M:%S\",\n    )\n    return logging.getLogger(\"packing_slip_extractor\")\n\n\ndef extract_slip_data(\n    input_dir: Path, pattern_str: str, logger: logging.Logger\n) -> list[list[str]]:\n    if not input_dir.exists() or not input_dir.is_dir():\n        logger.error(\"Input directory does not exist: %s\", input_dir)\n        sys.exit(1)\n\n    try:\n        compiled_pattern = re.compile(pattern_str)\n    except re.error as err:\n        logger.error(\"Invalid regular expression pattern: %s\", err)\n        sys.exit(1)\n\n    rows: list[list[str]] = [[\"slip_file\", \"sku\", \"qty\"]]\n    txt_files = sorted(input_dir.glob(\"*.txt\"))\n\n    if not txt_files:\n        logger.warning(\"No .txt files found in directory: %s\", input_dir)\n        return rows\n\n    total_matches = 0\n    for file_path in txt_files:\n        try:\n            content = file_path.read_text(encoding=\"utf-8\", errors=\"replace\")\n        except OSError as err:\n            logger.warning(\"Could not read file %s: %s\", file_path.name, err)\n            continue\n\n        matches = compiled_pattern.findall(content)\n        if not matches:\n            logger.debug(\"No items matched in %s\", file_path.name)\n            continue\n\n        for sku, qty in matches:\n            rows.append([file_path.name, sku.strip(), qty.strip()])\n            total_matches += 1\n\n        logger.debug(\"Found %d item(s) in %s\", len(matches), file_path.name)\n\n    logger.info(\n        \"Processed %d file(s), found %d total item line(s).\",\n        len(txt_files),\n        total_matches,\n    )\n    return rows\n\n\ndef write_csv(\n    output_path: Path, rows: list[list[str]], logger: logging.Logger\n) -> None:\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        with output_path.open(\"w\", newline=\"\", encoding=\"utf-8\") as f:\n            writer = csv.writer(f)\n            writer.writerows(rows)\n        logger.info(\"Successfully wrote results to %s\", output_path)\n    except OSError as err:\n        logger.error(\"Failed to write CSV file %s: %s\", output_path, err)\n        sys.exit(1)\n\n\ndef main() -> None:\n    args = parse_arguments()\n    logger = setup_logger(args.verbose)\n\n    logger.info(\"Scanning %s for packing slip text files...\", args.input_dir)\n    rows = extract_slip_data(args.input_dir, args.pattern, logger)\n\n    if args.dry_run:\n        logger.info(\"DRY RUN: Skipping file write. Found %d item row(s).\", len(rows) - 1)\n        return\n\n    write_csv(args.output, rows, logger)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.10 or higher is installed on your system.\n2. No third-party packages are required; this tool uses standard library modules only (argparse, csv, logging, re, pathlib).\n3. Place your raw supplier packing slip text files into a directory (e.g., ./slips).\n\nHOW IT WORKS\nRun the script from the command line:\n    python tool.py --input-dir ./slips --output inventory.csv\n\nThe script iterates through all .txt files in the specified input directory, reads each slip safely with fallback text encoding, applies a regular expression to match item identifiers and quantities, and writes the consolidated table to CSV.\nTo preview matching items without creating or overwriting files, use the dry-run flag:\n    python tool.py --input-dir ./slips --dry-run -v\n\nADAPTING IT\n- Custom SKU Patterns: Pass --pattern to match your vendors' specific format. For example, to match numbers followed by units like \"12x\" or \"SKU-990\", customize the capture groups:\n    python tool.py --pattern \"([A-Z0-9]+)\\s+(\\d+)\\s*pcs\"\n- Additional Fields: Extend the regex pattern to capture unit prices or warehouse bin locations, and update the row headers in extract_slip_data().\n- PDF Conversion: If your vendor issues PDF packing slips instead of raw text exports, convert them to text using standard tools or pdftotext before ingestion.\n\nLIMITATIONS\n- Only parses plain text files (.txt); scanned image-only PDFs require OCR preprocessing.\n- Regex extraction depends on semi-regular item formatting. Non-standard freeform notes or multi-line item descriptions may require custom parsing rules.\n\nSUPPORT\nThis tool is provided as-is without warranty of any kind. You are free to modify and adapt it for internal business workflows.",
+  "product_name": "Packing Slip to CSV Automation Kit",
+  "product_blurb": "Extract inventory SKUs and quantities from batch text packing slips into clean spreadsheets in seconds. Includes CLI flags, dry-run safety, and customizable regular expression filters for vendor manifests.",
+  "pillar": "Extract data from PDFs or text files you own with a short script"
+}

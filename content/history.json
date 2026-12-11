@@ -61,7 +61,9 @@
     "2026-12-05T12:00:00+02:00": "w5yJKlmIVMI",
     "2026-12-06T12:00:00+02:00": "DzwgygIvsK8",
     "2026-12-06T18:00:00+02:00": "A8SCQEW5uZw",
-    "2026-12-10T12:00:00+02:00": "w3YJki0nA1s"
+    "2026-12-10T12:00:00+02:00": "w3YJki0nA1s",
+    "2026-12-12T12:00:00+02:00": "_quPpZ-1_NY",
+    "2026-12-12T18:00:00+02:00": "_onXliGF39I"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -441,6 +443,20 @@
       "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet",
       "ep": 54,
       "publishAt": "2026-12-10T10:00:00.000Z"
+    },
+    "_quPpZ-1_NY": {
+      "slug": "archive-stale-files-older-than-90-days-python",
+      "title": "Archive Files Older Than 90 Days with Python",
+      "pillar": "Rename, sort or clean up hundreds of files in one command",
+      "ep": 55,
+      "publishAt": "2026-12-12T10:00:00.000Z"
+    },
+    "_onXliGF39I": {
+      "slug": "extract-packing-slip-items-csv-python",
+      "title": "Extract Packing Slip Items into CSV with Python",
+      "pillar": "Extract data from PDFs or text files you own with a short script",
+      "ep": 56,
+      "publishAt": "2026-12-12T16:00:00.000Z"
     }
   },
   "replied": []
