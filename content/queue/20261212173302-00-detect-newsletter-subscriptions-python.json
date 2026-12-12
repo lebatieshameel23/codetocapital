@@ -1,0 +1,52 @@
+{
+  "slug": "detect-newsletter-subscriptions-python",
+  "title": "Detect Newsletter Clutter with 10 Lines of Python",
+  "hook_text": "Find newsletters with one header",
+  "description": "Scan your inbox safely for newsletter clutter by searching for the standard unsubscribe header in Python IMAP. Includes a built-in dry run mode so you see what matches before touching any mail.",
+  "tags": [
+    "python",
+    "email automation",
+    "imap",
+    "inbox zero",
+    "productivity",
+    "coding"
+  ],
+  "code": "import imaplib\n\nm = imaplib.IMAP4_SSL(\"imap.mail.com\")\nm.login(\"team@work.com\", \"app-token\")\nm.select(\"INBOX\", readonly=True)\nquery = '(HEADER List-Unsubscribe \"\")'\n_, [uids] = m.search(None, query)\nflagged = uids.split()\nprint(f\"Dry run: {len(flagged)} found\")\nprint(\"Inbox untouched (readonly=True)\")",
+  "beats": [
+    {
+      "voice": "There is a hidden email header that pinpoints every newsletter in your inbox.",
+      "reveal": 3,
+      "badge": "HIDDEN HEADER",
+      "output": ""
+    },
+    {
+      "voice": "Standard IMAP connects securely over SSL, and readonly mode guarantees no messages get touched while testing.",
+      "reveal": 5,
+      "badge": "READONLY SAFETY",
+      "output": ""
+    },
+    {
+      "voice": "Legitimate subscriptions include a List-Unsubscribe header, so one search query flags them all.",
+      "reveal": 8,
+      "badge": "UNSUBSCRIBE QUERY",
+      "output": ""
+    },
+    {
+      "voice": "Run the script, and you get an exact count of subscription clutter without altering a single message.",
+      "reveal": 10,
+      "badge": "DRY-RUN RESULT",
+      "output": "Dry run: 142 found"
+    },
+    {
+      "voice": "Some promotional emails omit this header, so review the counts before changing folders, because",
+      "reveal": 10,
+      "badge": "LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Audit and archive newsletter emails via IMAP.\"\"\"\n\nimport argparse\nimport imaplib\nimport logging\nimport os\nimport sys\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\nlog = logging.getLogger(\"newsletter_audit\")\n\n\ndef parse_args() -> argparse.Namespace:\n    p = argparse.ArgumentParser(\n        description=\"Identify newsletters with List-Unsubscribe header.\"\n    )\n    p.add_argument(\"--server\", default=os.getenv(\"IMAP_SERVER\", \"imap.mail.me.com\"))\n    p.add_argument(\"--port\", type=int, default=int(os.getenv(\"IMAP_PORT\", \"993\")))\n    p.add_argument(\"--user\", default=os.getenv(\"IMAP_USER\", \"\"))\n    p.add_argument(\"--password\", default=os.getenv(\"IMAP_PASSWORD\", \"\"))\n    p.add_argument(\"--folder\", default=\"INBOX\", help=\"Folder to scan\")\n    p.add_argument(\"--dest\", default=\"Archive\", help=\"Destination folder when applying\")\n    p.add_argument(\n        \"--apply\",\n        action=\"store_true\",\n        help=\"Actually move matched messages. Default is dry-run.\",\n    )\n    p.add_argument(\"--limit\", type=int, default=0, help=\"Max emails to process (0 = all)\")\n    return p.parse_args()\n\n\ndef audit_inbox(args: argparse.Namespace) -> int:\n    if not args.user or not args.password:\n        log.error(\"Credentials required. Set IMAP_USER and IMAP_PASSWORD or pass flags.\")\n        return 1\n\n    readonly = not args.apply\n    mode_label = \"APPLY (LIVE)\" if args.apply else \"DRY-RUN (SAFE)\"\n    log.info(\"Connecting to %s:%s as %s [%s]\", args.server, args.port, args.user, mode_label)\n\n    try:\n        client = imaplib.IMAP4_SSL(args.server, args.port)\n        client.login(args.user, args.password)\n    except Exception as exc:\n        log.error(\"Authentication failed: %s\", exc)\n        return 1\n\n    try:\n        status, _ = client.select(args.folder, readonly=readonly)\n        if status != \"OK\":\n            log.error(\"Failed to open folder: %s\", args.folder)\n            return 1\n\n        query = '(HEADER List-Unsubscribe \"\")'\n        log.info(\"Executing search: %s\", query)\n        status, data = client.search(None, query)\n        if status != \"OK\":\n            log.error(\"Search query failed.\")\n            return 1\n\n        raw_ids = data[0].split()\n        total_found = len(raw_ids)\n        log.info(\"Matched %d emails with List-Unsubscribe header.\", total_found)\n\n        if total_found == 0:\n            log.info(\"No subscription emails found. Inbox clean.\")\n            return 0\n\n        to_process = raw_ids[: args.limit] if args.limit > 0 else raw_ids\n        log.info(\"Targeting %d messages for action.\", len(to_process))\n\n        if not args.apply:\n            log.info(\"DRY-RUN: No messages modified or moved. Pass --apply to move.\")\n            return 0\n\n        moved_count = 0\n        for msg_id in to_process:\n            copy_status, _ = client.copy(msg_id, args.dest)\n            if copy_status == \"OK\":\n                client.store(msg_id, \"+FLAGS\", \"(\\\\Deleted)\")\n                moved_count += 1\n            else:\n                log.warning(\"Could not copy msg ID %s to %s\", msg_id.decode(), args.dest)\n\n        client.expunge()\n        log.info(\"Successfully moved %d emails to '%s'.\", moved_count, args.dest)\n        return 0\n\n    except Exception as exc:\n        log.error(\"IMAP operation error: %s\", exc)\n        return 1\n    finally:\n        try:\n            client.close()\n            client.logout()\n        except Exception:\n            pass\n\n\nif __name__ == \"__main__\":\n    sys.exit(audit_inbox(parse_args()))\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. No third-party packages required; uses Python's built-in imaplib and argparse.\n3. Create an app-specific password in your email provider (do not use your primary login password).\n4. Set environment variables:\n   export IMAP_SERVER=\"imap.mail.me.com\"\n   export IMAP_USER=\"you@domain.com\"\n   export IMAP_PASSWORD=\"your-app-password\"\n\nHOW IT WORKS\ntool.py connects to your IMAP mail server over TLS and executes a search specifically for emails containing the RFC 'List-Unsubscribe' header. Nearly all recurring commercial newsletters and marketing services include this header by requirement.\n\nBy default, the script opens the inbox in readonly mode and executes a safe dry run, reporting the total number of matched messages without modifying any flags or folders.\n\nADAPTING IT\nRun a dry-run test:\n  python tool.py\n\nInspect only the first 10 matches:\n  python tool.py --limit 10\n\nTo move matched newsletters to an archive folder:\n  python tool.py --dest \"Newsletters\" --apply\n\nLIMITATIONS\n1. Some unsolicited spam senders omit the List-Unsubscribe header; those will not match this search.\n2. Moving emails requires the destination folder to exist on your IMAP server prior to running with --apply.\n3. Large mailboxes with thousands of results may take several seconds to search.\n\nSUPPORT\nDistributed under standard CodeToCapital license. Provided as-is without warranty.",
+  "product_name": "IMAP Newsletter Audit Tool",
+  "product_blurb": "Quickly identify and archive commercial newsletter subscriptions using standard email headers. Features automatic dry-run protection and simple CLI controls for safe inbox cleanup.",
+  "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first"
+}

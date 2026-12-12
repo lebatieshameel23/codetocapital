@@ -1,0 +1,52 @@
+{
+  "slug": "extract-billable-hours-pdf-timesheets-python",
+  "title": "Extract Billable Hours from PDF Timesheets in Python",
+  "hook_text": "You don't need paid PDF tools",
+  "description": "Stop paying monthly SaaS fees just to pull contractor hours out of weekly timesheet PDFs. This lightweight Python script scans your PDF files and pulls total hours into terminal or CSV automatically.",
+  "tags": [
+    "python",
+    "automation",
+    "pdf",
+    "smallbusiness",
+    "timesheets",
+    "productivity"
+  ],
+  "code": "import glob, re\nfrom pypdf import PdfReader\nfor f in glob.glob(\"timesheets/*.pdf\"):\n    t = \"\"\n    for p in PdfReader(f).pages:\n        t += p.extract_text() or \"\"\n    m = re.search(r\"Hours:\\s*([\\d.]+)\", t)\n    if m:\n        print(f\"{f}: {m.group(1)} hrs\")",
+  "beats": [
+    {
+      "voice": "You do not need an expensive SaaS subscription to pull billable hours from your PDF timesheets.",
+      "reveal": 2,
+      "badge": "No paid software",
+      "output": ""
+    },
+    {
+      "voice": "A few lines of Python scan every timesheet in your folder and read the text directly.",
+      "reveal": 6,
+      "badge": "Read PDF text",
+      "output": ""
+    },
+    {
+      "voice": "A standard regular expression pinpoints the logged hours line from every submitted document.",
+      "reveal": 8,
+      "badge": "Regex matcher",
+      "output": ""
+    },
+    {
+      "voice": "Run it, and you extract every timesheet's hours in under a second.",
+      "reveal": 9,
+      "badge": "Instant extraction",
+      "output": "timesheets/w1_dan.pdf: 40.0 hrs\ntimesheets/w1_sam.pdf: 37.5 hrs"
+    },
+    {
+      "voice": "Scanned image PDFs require OCR, but for native digital files, this proves once and for all that...",
+      "reveal": 9,
+      "badge": "Works on digital PDFs",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Batch extract billable hours from timesheet PDFs into CSV.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nfrom pathlib import Path\nimport re\nimport sys\n\ntry:\n    from pypdf import PdfReader\nexcept ImportError:\n    sys.exit(\"Error: pypdf is required. Run 'pip install pypdf' to install.\")\n\n\ndef setup_logging(verbose: bool) -> None:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(format=\"%(levelname)s: %(message)s\", level=level)\n\n\ndef extract_hours_from_pdf(pdf_path: Path, pattern: re.Pattern) -> float | None:\n    try:\n        reader = PdfReader(str(pdf_path))\n        full_text = \"\"\n        for page in reader.pages:\n            text = page.extract_text()\n            if text:\n                full_text += \" \" + text\n\n        match = pattern.search(full_text)\n        if match:\n            return float(match.group(1))\n        logging.warning(\"No hour pattern match found in %s\", pdf_path.name)\n        return None\n    except Exception as exc:\n        logging.error(\"Failed reading %s: %s\", pdf_path.name, exc)\n        return None\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Extract total hours from digital PDF timesheets into CSV.\"\n    )\n    parser.add_argument(\n        \"--input-dir\",\n        default=\"timesheets\",\n        type=Path,\n        help=\"Folder containing PDF timesheets (default: timesheets)\",\n    )\n    parser.add_argument(\n        \"--output-csv\",\n        default=\"timesheet_summary.csv\",\n        type=Path,\n        help=\"Path for output CSV file (default: timesheet_summary.csv)\",\n    )\n    parser.add_argument(\n        \"--pattern\",\n        default=r\"Hours:\\s*([0-9]+(?:\\.[0-9]+)?)\",\n        help=\"Regex pattern with one capture group for total hours\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Print extracted hours without writing the CSV file\",\n    )\n    parser.add_argument(\n        \"-v\", \"--verbose\", action=\"store_true\", help=\"Enable debug logging\"\n    )\n    return parser.parse_args()\n\n\ndef main() -> None:\n    args = parse_args()\n    setup_logging(args.verbose)\n\n    if not args.input_dir.exists() or not args.input_dir.is_dir():\n        sys.exit(f\"Error: Input directory '{args.input_dir}' does not exist.\")\n\n    pdf_files = sorted(args.input_dir.glob(\"*.pdf\"))\n    if not pdf_files:\n        print(f\"No PDF files found in '{args.input_dir}'.\")\n        return\n\n    compiled_pattern = re.compile(args.pattern, re.IGNORECASE)\n    results: list[dict[str, str | float]] = []\n    total_hours = 0.0\n\n    for pdf in pdf_files:\n        hours = extract_hours_from_pdf(pdf, compiled_pattern)\n        if hours is not None:\n            results.append({\"filename\": pdf.name, \"hours\": hours})\n            total_hours += hours\n            print(f\"{pdf.name} -> {hours:.2f} hrs\")\n        else:\n            results.append({\"filename\": pdf.name, \"hours\": 0.0})\n\n    print(f\"\\nProcessed {len(pdf_files)} timesheets. Total hours: {total_hours:.2f}\")\n\n    if args.dry_run:\n        print(\"Dry run active: CSV was not created.\")\n        return\n\n    try:\n        with open(args.output_csv, \"w\", newline=\"\", encoding=\"utf-8\") as f:\n            writer = csv.DictWriter(f, fieldnames=[\"filename\", \"hours\"])\n            writer.writeheader()\n            writer.writerows(results)\n        print(f\"Summary saved to: {args.output_csv}\")\n    except OSError as err:\n        sys.exit(f\"Error saving CSV: {err}\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.10 or later is installed.\n2. Install required dependencies:\n   pip install pypdf\n3. Place your digital PDF timesheets inside a folder named 'timesheets', or pass your custom folder via command line flags.\n\nHOW IT WORKS\ntool.py inspects every PDF file in the target directory using pypdf. It extracts embedded text page by page and uses a configurable regular expression to find total billable hours. Extracted hours are totaled and saved into a structured CSV file.\n\nADAPTING IT\n- Custom folder: Run `python tool.py --input-dir /path/to/my_timesheets`.\n- Custom label regex: If your timesheets say 'Total Time: 40' instead of 'Hours: 40', pass `--pattern \"Total Time:\\s*([0-9.]+)\"`.\n- Dry run test: Run `python tool.py --dry-run` to verify captured numbers on your console before writing the summary CSV.\n\nLIMITATIONS\ntool.py relies on digital text embedded inside vector PDFs. Scanned documents or image-based snapshots lack selectable text and will require Optical Character Recognition (OCR) pre-processing before extraction.\n\nSUPPORT\nProvided as-is without warranty. Check PDF text selectability in a standard viewer if regex yields zero matches.",
+  "product_name": "PDF Timesheet Hours Extractor",
+  "product_blurb": "Batch extract billable hours directly from contractor and employee PDF timesheets into clean spreadsheets. Stop retyping weekly payroll hours and eliminate recurring subscription extractor fees.",
+  "pillar": "Extract data from PDFs or text files you own with a short script"
+}

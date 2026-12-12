@@ -63,7 +63,9 @@
     "2026-12-06T18:00:00+02:00": "A8SCQEW5uZw",
     "2026-12-10T12:00:00+02:00": "w3YJki0nA1s",
     "2026-12-12T12:00:00+02:00": "_quPpZ-1_NY",
-    "2026-12-12T18:00:00+02:00": "_onXliGF39I"
+    "2026-12-12T18:00:00+02:00": "_onXliGF39I",
+    "2026-12-13T12:00:00+02:00": "ENCjsYqd9oA",
+    "2026-12-13T18:00:00+02:00": "-Lng_kRkMqY"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -457,6 +459,20 @@
       "pillar": "Extract data from PDFs or text files you own with a short script",
       "ep": 56,
       "publishAt": "2026-12-12T16:00:00.000Z"
+    },
+    "ENCjsYqd9oA": {
+      "slug": "categorize-bank-transactions-python-ai",
+      "title": "Categorize Bank Transactions with Python and Local AI",
+      "pillar": "Use an AI/LLM API call to classify, summarise or tag messy text",
+      "ep": 57,
+      "publishAt": "2026-12-13T10:00:00.000Z"
+    },
+    "-Lng_kRkMqY": {
+      "slug": "csv-to-interactive-excel-table",
+      "title": "Create Filterable Excel Tables with 9 Lines of Python",
+      "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
+      "ep": 58,
+      "publishAt": "2026-12-13T16:00:00.000Z"
     }
   },
   "replied": []

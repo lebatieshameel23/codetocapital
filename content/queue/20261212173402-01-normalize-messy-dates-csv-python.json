@@ -1,0 +1,52 @@
+{
+  "slug": "normalize-messy-dates-csv-python",
+  "title": "Normalize Messy Date Columns in CSV with Python",
+  "hook_text": "Fix mixed CSV dates in 8 lines",
+  "description": "Standardize mixed date formats across raw CSV exports into clean ISO dates using Python. Never let conflicting US and international date strings break your spreadsheet sorting again.",
+  "tags": [
+    "python",
+    "pandas",
+    "excel",
+    "automation",
+    "csv",
+    "data cleaning"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"messy_sales.csv\")\ndf[\"date\"] = pd.to_datetime(\n    df[\"date\"], format=\"mixed\"\n).dt.strftime(\"%Y-%m-%d\")\ndf.to_csv(\"clean_sales.csv\", index=False)\nprint(f\"Cleaned {len(df)} date rows\")",
+  "beats": [
+    {
+      "voice": "Your reporting ever again. Four hundred messy rows instantly standardized to ISO format.",
+      "reveal": 0,
+      "badge": "Clean ISO Dates",
+      "output": "Cleaned 450 date rows"
+    },
+    {
+      "voice": "When different software exports US slashes, ISO dashes, and text months into one column, pandas reads the file in one shot.",
+      "reveal": 3,
+      "badge": "Read Raw CSV",
+      "output": ""
+    },
+    {
+      "voice": "Passing format mixed into to_datetime parses every variant and locks them into standard year-month-day strings.",
+      "reveal": 6,
+      "badge": "Mixed Date Parser",
+      "output": ""
+    },
+    {
+      "voice": "Export to a clean CSV, and your database imports and spreadsheet sorts work on the first try.",
+      "reveal": 8,
+      "badge": "Ready for Pivot",
+      "output": "Cleaned 450 date rows"
+    },
+    {
+      "voice": "Ambiguous dates like 03/04 still need an explicit day-first hint, but otherwise bad dates won't corrupt...",
+      "reveal": 8,
+      "badge": "Day-First Ambiguity",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Standardize mixed date columns in CSV exports.\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport sys\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\n\n\ndef normalize_dates(\n    input_path: Path,\n    output_path: Path,\n    date_col: str,\n    date_format: str = \"%Y-%m-%d\",\n    dayfirst: bool = False,\n    dry_run: bool = False,\n) -> int:\n    if not input_path.exists():\n        logging.error(\"Input file not found: %s\", input_path)\n        return 1\n\n    try:\n        df = pd.read_csv(input_path)\n    except Exception as exc:\n        logging.error(\"Failed reading %s: %s\", input_path, exc)\n        return 1\n\n    if date_col not in df.columns:\n        logging.error(\n            \"Column '%s' not found. Available columns: %s\",\n            date_col,\n            \", \".join(df.columns),\n        )\n        return 1\n\n    total_rows = len(df)\n    original_series = df[date_col].copy()\n\n    # Parse mixed dates safely\n    parsed_dates = pd.to_datetime(\n        df[date_col],\n        format=\"mixed\",\n        dayfirst=dayfirst,\n        errors=\"coerce\",\n    )\n\n    failed_mask = parsed_dates.isna() & original_series.notna()\n    failed_count = int(failed_mask.sum())\n\n    if failed_count > 0:\n        logging.warning(\n            \"%d values could not be parsed as dates and will remain blank.\",\n            failed_count,\n        )\n        sample_failures = original_series[failed_mask].head(3).tolist()\n        logging.warning(\"Sample unparsed values: %s\", sample_failures)\n\n    df[date_col] = parsed_dates.dt.strftime(date_format)\n\n    logging.info(\n        \"Processed %d rows. Successfully formatted: %d\",\n        total_rows,\n        total_rows - failed_count,\n    )\n\n    if dry_run:\n        logging.info(\"DRY RUN: Output not written. Sample converted values:\")\n        preview = df[[date_col]].head(5)\n        for idx, row in preview.iterrows():\n            logging.info(\"  Row %d -> %s\", idx, row[date_col])\n        return 0\n\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        df.to_csv(output_path, index=False)\n        logging.info(\"Wrote standardized CSV to %s\", output_path)\n    except Exception as exc:\n        logging.error(\"Failed writing to %s: %s\", output_path, exc)\n        return 1\n\n    return 0\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Standardize mixed date formats in any CSV column.\"\n    )\n    parser.add_argument(\"-i\", \"--input\", required=True, help=\"Path to source CSV\")\n    parser.add_argument(\"-o\", \"--output\", help=\"Output CSV path (default: clean_<input>)\")\n    parser.add_argument(\"-c\", \"--col\", default=\"date\", help=\"Date column name (default: date)\")\n    parser.add_argument(\n        \"--target-format\",\n        default=\"%Y-%m-%d\",\n        help=\"Target strftime format (default: %%Y-%%m-%%d)\",\n    )\n    parser.add_argument(\n        \"--day-first\",\n        action=\"store_true\",\n        help=\"Treat ambiguous dates like 02/03/2024 as 2nd March instead of Feb 3rd\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Preview date conversion without writing files\",\n    )\n\n    args = parser.parse_args()\n    in_path = Path(args.input)\n    out_path = Path(args.output) if args.output else in_path.with_name(f\"clean_{in_path.name}\")\n\n    exit_code = normalize_dates(\n        input_path=in_path,\n        output_path=out_path,\n        date_col=args.col,\n        date_format=args.target_format,\n        dayfirst=args.day_first,\n        dry_run=args.dry_run,\n    )\n    sys.exit(exit_code)\n\n\nif __name__ == \"__main__\":\n    main()",
+  "kit_readme": "CSV DATE NORMALIZER (tool.py)\n============================\n\nSETUP\n1. Ensure Python 3.9+ is installed.\n2. Install required library:\n   pip install pandas\n\nHOW IT WORKS\nExports from varied billing tools (Stripe, QuickBooks, custom CRMs) frequently\nmix date conventions: \"03/12/2024\", \"2024-03-12\", and \"Dec 3, 2024\" in the same column.\n`tool.py` reads the CSV, parses varied formats using Pandas' mixed-format parser,\nconverts every row to a uniform format (default: YYYY-MM-DD), and outputs a\nclean CSV ready for SQL loading or pivot tables.\n\nUsage:\n  python tool.py --input messy_sales.csv --col date\n\nPreview without saving:\n  python tool.py --input messy_sales.csv --col date --dry-run\n\nInternational format (day first):\n  python tool.py --input messy_sales.csv --col date --day-first\n\nADAPTING IT\n- Specify a custom target format with --target-format \"%d/%m/%Y\".\n- Target multiple columns by wrapping normalize_dates() in a loop.\n- Add `--output path/to/target.csv` to route cleaned data into specific folders.\n\nLIMITATIONS\n- Ambiguous dates: \"04/05/2024\" cannot be determined as April 5 vs May 4 without context.\n  Use `--day-first` if your data source is international.\n- Unparseable strings (e.g. \"Pending\", \"N/A\") are converted to blank fields.\n\nSUPPORT\nProvided as-is for operational productivity. No warranty or suitability guarantee.",
+  "product_name": "CSV Date Column Normalizer",
+  "product_blurb": "Convert inconsistent, mixed date formats from multi-platform exports into uniform ISO dates in one command. Includes dry-run previews, unparseable date alerts, and day-first handling for international files.",
+  "pillar": "Automate a boring spreadsheet or CSV task with Python"
+}
