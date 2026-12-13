@@ -1,0 +1,52 @@
+{
+  "slug": "catch-unearned-discounts-python",
+  "title": "Catch Unearned Early-Pay Discounts with Python",
+  "hook_text": "You don't need paid audit software.",
+  "description": "Find unearned early-payment discounts hidden in your billing spreadsheets using a few lines of Python. Catch cash leaks before month-end books close without expensive accounting add-ons.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "smallbusiness",
+    "finance",
+    "automation"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\n    \"bills.csv\", parse_dates=[\"inv\", \"paid\"]\n)\ndays = (df[\"paid\"] - df[\"inv\"]).dt.days\nleaks = df[(days > 10) & (df[\"disc\"] > 0)]\nprint(leaks[[\"client\", \"disc\"]])",
+  "beats": [
+    {
+      "voice": "You do not need paid audit software to catch unearned early-pay discounts.",
+      "reveal": 2,
+      "badge": "EARLY-PAY AUDIT",
+      "output": ""
+    },
+    {
+      "voice": "Say clients claim a two percent discount thirty days late. On fifty thousand in receipts, that is one thousand dollars gone.",
+      "reveal": 5,
+      "badge": "LOST MARGIN",
+      "output": ""
+    },
+    {
+      "voice": "Load payments into pandas, parse both dates, and subtract invoice dates from payment dates to get elapsed days.",
+      "reveal": 6,
+      "badge": "CALCULATE DAYS",
+      "output": ""
+    },
+    {
+      "voice": "Filter for receipts past the ten-day cutoff where a discount was still deducted. There are your unearned deductions.",
+      "reveal": 8,
+      "badge": "LEAKS FLAGGED",
+      "output": "  client  disc\n1 AcmeCo   400\n3 BetaLLC  600"
+    },
+    {
+      "voice": "This counts calendar days instead of bank holidays, so check borderline weekends before recovering funds, because...",
+      "reveal": 8,
+      "badge": "CALENDAR DAYS",
+      "output": "  client  disc\n1 AcmeCo   400\n3 BetaLLC  600"
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Audit customer payments for unearned early-payment discounts.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\n\n\ndef audit_discounts(\n    csv_path: Path,\n    term_days: int = 10,\n    output_path: Path | None = None,\n) -> pd.DataFrame:\n    \"\"\"\n    Load payment data and identify unearned discounts taken past term_days.\n    \"\"\"\n    if not csv_path.exists():\n        logging.error(\"Input file not found: %s\", csv_path)\n        sys.exit(1)\n\n    try:\n        df = pd.read_csv(csv_path)\n    except Exception as exc:\n        logging.error(\"Failed to read CSV: %s\", exc)\n        sys.exit(1)\n\n    required_cols = {\"client\", \"inv_date\", \"pay_date\", \"discount\"}\n    missing = required_cols - set(df.columns)\n    if missing:\n        logging.error(\"Missing required columns: %s\", \", \".join(missing))\n        sys.exit(1)\n\n    df[\"inv_parsed\"] = pd.to_datetime(df[\"inv_date\"], errors=\"coerce\")\n    df[\"pay_parsed\"] = pd.to_datetime(df[\"pay_date\"], errors=\"coerce\")\n\n    invalid_dates = df[\"inv_parsed\"].isna() | df[\"pay_parsed\"].isna()\n    if invalid_dates.any():\n        logging.warning(\n            \"Skipping %d rows with invalid date formats\", invalid_dates.sum()\n        )\n        df = df[~invalid_dates].copy()\n\n    df[\"days_elapsed\"] = (df[\"pay_parsed\"] - df[\"inv_parsed\"]).dt.days\n    df[\"discount\"] = pd.to_numeric(df[\"discount\"], errors=\"coerce\").fillna(0)\n\n    flagged = df[(df[\"days_elapsed\"] > term_days) & (df[\"discount\"] > 0)].copy()\n\n    logging.info(\n        \"Scanned %d payments. Flagged %d unauthorized discounts.\",\n        len(df),\n        len(flagged)\n    )\n\n    if not flagged.empty:\n        total_lost = flagged[\"discount\"].sum()\n        logging.info(\"Total unauthorized discounts: $%.2f\", total_lost)\n\n        display_cols = [\n            \"client\", \"inv_date\", \"pay_date\", \"days_elapsed\", \"discount\"\n        ]\n        if \"invoice_total\" in flagged.columns:\n            display_cols.append(\"invoice_total\")\n\n        report = flagged[display_cols]\n        print(\"\\n--- AUDIT REPORT ---\")\n        print(report.to_string(index=False))\n\n        if output_path:\n            try:\n                report.to_csv(output_path, index=False)\n                logging.info(\"Saved flagged items to: %s\", output_path)\n            except Exception as exc:\n                logging.error(\"Failed to save CSV report: %s\", exc)\n                sys.exit(1)\n    else:\n        logging.info(\"No unauthorized discounts detected.\")\n\n    return flagged\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Audit billing logs for unauthorized early-pay discounts.\"\n    )\n    parser.add_argument(\n        \"--input\", \"-i\",\n        type=Path,\n        required=True,\n        help=\"Path to CSV with client, inv_date, pay_date, and discount columns.\"\n    )\n    parser.add_argument(\n        \"--terms-days\", \"-t\",\n        type=int,\n        default=10,\n        help=\"Allowable payment window in calendar days (default: 10).\"\n    )\n    parser.add_argument(\n        \"--output\", \"-o\",\n        type=Path,\n        default=None,\n        help=\"Optional destination CSV for the flagged audit report.\"\n    )\n\n    args = parser.parse_args()\n    audit_discounts(args.input, args.terms_days, args.output)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\nInstall pandas:\n  pip install pandas\n\nHOW IT WORKS\nRun tool.py against any accounts receivable export containing customer invoice dates, payment dates, and discount amounts:\n  python tool.py --input receipts.csv --terms-days 10 --output leaks.csv\n\nThe script parses dates, calculates actual calendar days between invoice generation and payment receipt, and flags records where a discount was deducted outside your allowable window.\n\nADAPTING IT\n- If your policy is 2/15 Net 30, pass `--terms-days 15`.\n- To calculate exact business banking days instead of calendar days, replace the dt.days calculation with numpy.busday_count.\n- If your discount is stored as a percentage, adjust the filtering condition to match your column schema.\n\nLIMITATIONS\nThis tool computes calendar days and does not automatically adjust for weekend bank clearing holidays or ACH float delays without banking calendar plugins.\n\nSUPPORT\nCode provided as-is without warranty. Community support available via repository issues.",
+  "product_name": "Early-Pay Discount Audit Kit",
+  "product_blurb": "Audit customer receipts and spot unearned early-payment discounts taken past your agreed terms. Includes configurable day thresholds, date validation, and CSV export.",
+  "pillar": "Spot duplicates or errors in business data with a few lines of pandas"
+}
