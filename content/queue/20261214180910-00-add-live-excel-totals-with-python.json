@@ -1,0 +1,52 @@
+{
+  "slug": "add-live-excel-totals-with-python",
+  "title": "Add Live SUM Formulas to Excel Exports with Python",
+  "hook_text": "Auto-Add Live Excel Formulas",
+  "description": "Stop manually writing SUM formulas into weekly exported spreadsheets. This Python script dumps raw CSV data into Excel and appends native calculating formulas automatically.",
+  "tags": [
+    "python",
+    "pandas",
+    "openpyxl",
+    "excel",
+    "automation",
+    "accounting"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"expenses.csv\")\nwith pd.ExcelWriter(\"report.xlsx\") as w:\n    df.to_excel(w, index=False)\n    ws = w.sheets[\"Sheet1\"]\n    r = len(df) + 2\n    ws[f\"A{r}\"] = \"Total\"\n    ws[f\"B{r}\"] = f\"=SUM(B2:B{r-1})\"\n    ws[f\"B{r}\"].number_format = \"$#,##0\"",
+  "beats": [
+    {
+      "voice": "There is a four-line Python trick that adds live Excel formulas to raw data exports.",
+      "reveal": 3,
+      "badge": "RAW CSV IN",
+      "output": ""
+    },
+    {
+      "voice": "We load raw transactions with pandas and open an ExcelWriter to build the spreadsheet.",
+      "reveal": 5,
+      "badge": "EXCEL WRITER",
+      "output": ""
+    },
+    {
+      "voice": "Then we grab the openpyxl worksheet and calculate the exact row right below our data.",
+      "reveal": 7,
+      "badge": "CALC POSITION",
+      "output": ""
+    },
+    {
+      "voice": "Writing the formula string injects a real dynamic sum that Excel calculates and formats.",
+      "reveal": 10,
+      "badge": "LIVE FORMULA",
+      "output": "wrote report.xlsx with live formula"
+    },
+    {
+      "voice": "It needs clean column coordinates to stay aligned, but it ends manual formula typing...",
+      "reveal": 10,
+      "badge": "LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Export CSV data to Excel with dynamic calculation formulas.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\nimport openpyxl.utils\n\n\ndef setup_logging(verbose: bool) -> None:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(\n        level=level,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%H:%M:%S\",\n    )\n\n\ndef add_formula_summary(\n    input_csv: Path,\n    output_xlsx: Path,\n    sum_col_name: str,\n    sheet_name: str = \"Sheet1\",\n    currency_format: str = \"$#,##0.00\",\n    dry_run: bool = False,\n) -> bool:\n    \"\"\"Reads CSV, exports to Excel, and attaches live SUM formula.\"\"\"\n    if not input_csv.is_file():\n        logging.error(\"Input file not found: %s\", input_csv)\n        return False\n\n    try:\n        df = pd.read_csv(input_csv)\n    except Exception as exc:\n        logging.error(\"Failed reading CSV: %s\", exc)\n        return False\n\n    if df.empty:\n        logging.warning(\"Input CSV is empty. No report generated.\")\n        return False\n\n    if sum_col_name not in df.columns:\n        logging.error(\n            \"Target column '%s' not found. Available columns: %s\",\n            sum_col_name,\n            list(df.columns),\n        )\n        return False\n\n    target_idx = df.columns.get_loc(sum_col_name) + 1\n    target_letter = openpyxl.utils.get_column_letter(target_idx)\n    data_row_count = len(df)\n    summary_row = data_row_count + 2\n\n    logging.info(\n        \"Target column '%s' mapped to Excel column %s.\",\n        sum_col_name,\n        target_letter,\n    )\n    logging.info(\n        \"Data rows: 2 to %d. Formula target row: %d.\",\n        summary_row - 1,\n        summary_row,\n    )\n\n    if dry_run:\n        logging.info(\n            \"[DRY-RUN] Would write %s with formula =SUM(%s2:%s%d)\",\n            output_xlsx,\n            target_letter,\n            target_letter,\n            summary_row - 1,\n        )\n        return True\n\n    try:\n        output_xlsx.parent.mkdir(parents=True, exist_ok=True)\n        with pd.ExcelWriter(output_xlsx, engine=\"openpyxl\") as writer:\n            df.to_excel(writer, index=False, sheet_name=sheet_name)\n            ws = writer.sheets[sheet_name]\n\n            # Place Total label in column A\n            ws[f\"A{summary_row}\"] = \"Total\"\n            ws[f\"A{summary_row}\"].font = openpyxl.styles.Font(bold=True)\n\n            # Place SUM formula in target column\n            target_cell = f\"{target_letter}{summary_row}\"\n            formula = f\"=SUM({target_letter}2:{target_letter}{summary_row - 1})\"\n            ws[target_cell] = formula\n            ws[target_cell].number_format = currency_format\n            ws[target_cell].font = openpyxl.styles.Font(bold=True)\n\n        logging.info(\"Successfully generated %s\", output_xlsx)\n        return True\n    except Exception as exc:\n        logging.error(\"Error writing Excel workbook: %s\", exc)\n        return False\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(\n        description=\"Export tabular CSV to formatted Excel with live calculation formulas.\"\n    )\n    parser.add_argument(\"-i\", \"--input\", required=True, help=\"Path to source CSV\")\n    parser.add_argument(\"-o\", \"--output\", required=True, help=\"Path to destination XLSX\")\n    parser.add_argument(\"-c\", \"--sum-column\", required=True, help=\"Name of numeric column to sum\")\n    parser.add_argument(\"-s\", \"--sheet-name\", default=\"Report\", help=\"Excel worksheet name\")\n    parser.add_argument(\"-f\", \"--format\", default=\"$#,##0.00\", help=\"Excel number format string\")\n    parser.add_argument(\"--dry-run\", action=\"store_true\", help=\"Preview actions without saving files\")\n    parser.add_argument(\"-v\", \"--verbose\", action=\"store_true\", help=\"Enable debug logging\")\n\n    args = parser.parse_args()\n    setup_logging(args.verbose)\n\n    success = add_formula_summary(\n        input_csv=Path(args.input),\n        output_xlsx=Path(args.output),\n        sum_col_name=args.sum_column,\n        sheet_name=args.sheet_name,\n        currency_format=args.format,\n        dry_run=args.dry_run,\n    )\n    return 0 if success else 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9 or newer is installed.\n2. Install required dependencies:\n   pip install pandas openpyxl\n\nHOW IT WORKS\ntool.py ingests a source CSV file, loads the contents via pandas, and writes an Excel workbook. It inspects column headers to map your designated numeric column directly to its native Excel column coordinate (e.g. column C). It then injects a dynamic '=SUM(...)' Excel formula at the bottom of the data table along with currency styling and bold formatting. Because it writes native formulas rather than static values, spreadsheet users can modify data rows and see sums recalculate instantly in Excel.\n\nADAPTING IT\n- To sum multiple columns, duplicate the formula injection block for additional header names.\n- To change the number format from currency to standard integers, use `-f \"#,##0\"`.\n- You can test configuration without altering files by adding `--dry-run`.\n\nLIMITATIONS\n- Assumes standard row-based tabular data where column headers sit on row 1.\n- Does not automatically sanitize formula injection if input CSV cell contents begin with unescaped formula characters.\n\nSUPPORT\nSoftware provided as-is without warranty of any kind. Verify generated reports before sharing with clients or executive stakeholders.",
+  "product_name": "Dynamic Excel Formula Export CLI",
+  "product_blurb": "Convert raw CSV files into styled Excel workbooks pre-loaded with live calculation formulas. Eliminates the repetitive manual step of writing spreadsheet totals each reporting cycle.",
+  "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl"
+}

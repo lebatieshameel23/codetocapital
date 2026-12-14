@@ -1,0 +1,52 @@
+{
+  "slug": "sort-downloads-by-category-python",
+  "title": "Sort Downloads into Categories with Python",
+  "hook_text": "Don't pay $30 for file sorters",
+  "description": "Stop paying monthly or desktop licenses just to keep your download folder tidy. Nine lines of clean Python sort mixed files into custom category folders automatically.",
+  "tags": [
+    "python",
+    "automation",
+    "filemanagement",
+    "productivity",
+    "coding",
+    "developer"
+  ],
+  "code": "from pathlib import Path\nimport shutil\nCATS = {\"pdf\": \"Docs\", \"png\": \"Media\"}\nfor p in Path(\"downloads\").iterdir():\n    cat = CATS.get(p.suffix.lstrip(\".\"))\n    if cat and p.is_file():\n        dest = Path(\"downloads\") / cat\n        dest.mkdir(exist_ok=True)\n        shutil.move(p, dest / p.name)",
+  "beats": [
+    {
+      "voice": "You do not need a thirty-dollar desktop utility just to organize your messy downloads folder.",
+      "reveal": 2,
+      "badge": "ZERO PAID APPS",
+      "output": ""
+    },
+    {
+      "voice": "Define a simple mapping from file extensions to clean bucket names like Docs or Media.",
+      "reveal": 3,
+      "badge": "MAP FILE TYPES",
+      "output": ""
+    },
+    {
+      "voice": "Iterate through the directory, look up each file's extension, and ensure the target directory exists.",
+      "reveal": 8,
+      "badge": "AUTO-SORT LOOP",
+      "output": ""
+    },
+    {
+      "voice": "Run it once, and your loose files instantly land in their designated folders without manual dragging.",
+      "reveal": 9,
+      "badge": "CLEAN IN SECONDS",
+      "output": "moved 18 files into Docs and Media"
+    },
+    {
+      "voice": "This basic script skips unlisted file extensions and needs collision handling for duplicate names, proving that...",
+      "reveal": 9,
+      "badge": "EDGE CASES",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Categorize and sort files by extension with safe dry-run mode.\n\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport shutil\nimport sys\n\nDEFAULT_CATEGORIES = {\n    \"pdf\": \"Documents\",\n    \"docx\": \"Documents\",\n    \"txt\": \"Documents\",\n    \"xlsx\": \"Spreadsheets\",\n    \"csv\": \"Spreadsheets\",\n    \"png\": \"Media\",\n    \"jpg\": \"Media\",\n    \"jpeg\": \"Media\",\n    \"zip\": \"Archives\",\n    \"tar\": \"Archives\",\n}\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Sort loose files into category folders based on extension.\"\n    )\n    parser.add_argument(\n        \"--target\",\n        type=Path,\n        default=Path.cwd(),\n        help=\"Directory to organize (defaults to current directory)\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Simulate actions without moving any files\",\n    )\n    parser.add_argument(\n        \"--verbose\",\n        action=\"store_true\",\n        help=\"Enable detailed debug logging\",\n    )\n    return parser.parse_args()\n\n\ndef resolve_unique_path(target_path: Path) -> Path:\n    \"\"\"Append incrementing counter if destination file already exists.\"\"\"\n    if not target_path.exists():\n        return target_path\n    stem = target_path.stem\n    suffix = target_path.suffix\n    counter = 1\n    while True:\n        candidate = target_path.with_name(f\"{stem}_{counter}{suffix}\")\n        if not candidate.exists():\n            return candidate\n        counter += 1\n\n\ndef organize_directory(target_dir: Path, dry_run: bool) -> int:\n    if not target_dir.is_dir():\n        logging.error(\"Target directory does not exist: %s\", target_dir)\n        return 1\n\n    moved_count = 0\n    for item in target_dir.iterdir():\n        if not item.is_file():\n            continue\n\n        ext = item.suffix.lstrip(\".\").lower()\n        category = DEFAULT_CATEGORIES.get(ext)\n        if not category:\n            logging.debug(\"Skipping unrecognized extension: %s\", item.name)\n            continue\n\n        dest_dir = target_dir / category\n        dest_file = dest_dir / item.name\n\n        if dry_run:\n            logging.info(\"[DRY RUN] Would move %s -> %s/\", item.name, category)\n            moved_count += 1\n            continue\n\n        try:\n            dest_dir.mkdir(parents=True, exist_ok=True)\n            safe_dest = resolve_unique_path(dest_file)\n            shutil.move(str(item), str(safe_dest))\n            logging.info(\"Moved: %s -> %s\", item.name, safe_dest.name)\n            moved_count += 1\n        except OSError as err:\n            logging.error(\"Failed moving %s: %s\", item.name, err)\n\n    mode = \"(dry run) \" if dry_run else \"\"\n    logging.info(\"Completed %ssort: %d files processed.\", mode, moved_count)\n    return 0\n\n\ndef main() -> int:\n    args = parse_args()\n    log_level = logging.DEBUG if args.verbose else logging.INFO\n    logging.basicConfig(level=log_level, format=\"%(levelname)s: %(message)s\")\n\n    logging.info(\"Scanning directory: %s\", args.target.resolve())\n    return organize_directory(args.target, args.dry_run)\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\ntool.py runs on standard Python 3.8+ and requires no third-party libraries.\nDownload tool.py to your system and verify your Python installation:\n  python3 --version\n\nHOW IT WORKS\nThe script inspects files in the target directory, checks their file extensions against a configurable mapping dictionary, and safely moves them into corresponding subdirectories (e.g. Documents, Spreadsheets, Media, Archives).\nBy default, it checks the current working directory, but you can pass any path:\n  python3 tool.py --target ~/Downloads --dry-run\nRemove --dry-run once you have reviewed the planned actions:\n  python3 tool.py --target ~/Downloads\n\nADAPTING IT\nTo add new file types or custom folder destinations, edit the DEFAULT_CATEGORIES dictionary near line 14 of tool.py. For example, to route audio files, add:\n  \"mp3\": \"Audio\",\n  \"wav\": \"Audio\",\n\nLIMITATIONS\nThe tool only inspects file extensions, not internal MIME types. Files currently open or locked by other running applications may fail to move. Duplicate file names at the destination will have an incrementing numeric suffix added (_1, _2) rather than overwriting existing data.\n\nSUPPORT\nProvided as-is under the MIT license without warranty of any kind. Test with --dry-run before executing live file operations on production drives.",
+  "product_name": "Python Download Category Sorter Kit",
+  "product_blurb": "Automatically sorts cluttered folders into structured category subdirectories using file extension rules. Includes safe collision prevention, dry-run simulation, and zero third-party dependencies.",
+  "pillar": "Rename, sort or clean up hundreds of files in one command"
+}

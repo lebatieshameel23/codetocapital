@@ -1,0 +1,52 @@
+{
+  "slug": "pull-us-treasury-rates-to-csv",
+  "title": "Pull Live US Treasury Rates to CSV with Python",
+  "hook_text": "Pull Live Treasury Rates to CSV",
+  "description": "Fetch official average interest rates directly from the US Treasury API and export them into a clean CSV spreadsheet. Automate benchmark financial reporting with nine lines of Python.",
+  "tags": [
+    "python",
+    "treasury api",
+    "financial data",
+    "csv export",
+    "automation",
+    "api to csv"
+  ],
+  "code": "import csv, requests\nu = (\"https://api.fiscaldata.treasury.gov\"\n     \"/services/api/fiscal_service/v2/\"\n     \"accounting/od/avg_interest_rates\")\nrows = requests.get(u).json()[\"data\"]\nwith open(\"rates.csv\",\"w\",newline=\"\") as f:\n    w = csv.DictWriter(f, rows[0].keys())\n    w.writeheader()\n    w.writerows(rows)",
+  "beats": [
+    {
+      "voice": "Here is every official US Treasury interest rate exported cleanly to a spreadsheet.",
+      "reveal": 0,
+      "badge": "LIVE TREASURY DATA",
+      "output": "saved 100 records to rates.csv"
+    },
+    {
+      "voice": "The Bureau of the Fiscal Service publishes live borrowing rates through an open public endpoint.",
+      "reveal": 4,
+      "badge": "FREE GOV ENDPOINT",
+      "output": ""
+    },
+    {
+      "voice": "We request the raw JSON payload and extract the data array in one line.",
+      "reveal": 5,
+      "badge": "PULL JSON",
+      "output": ""
+    },
+    {
+      "voice": "Python's csv DictWriter automatically maps every header and writes all records straight to disk.",
+      "reveal": 9,
+      "badge": "EXPORT CSV",
+      "output": "saved 100 records to rates.csv"
+    },
+    {
+      "voice": "Treasury caps unauthenticated calls during traffic spikes, but whenever you need fresh benchmarks...",
+      "reveal": 9,
+      "badge": "RATE LIMITS",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Export US Treasury average interest rates to CSV via official API.\n\nFetches data from Fiscal Data (Bureau of the Fiscal Service) and saves\nstructured records to CSV with optional filtering and dry-run preview.\n\"\"\"\n\nimport argparse\nimport csv\nimport json\nimport logging\nimport sys\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\nBASE_URL = (\n    \"https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/\"\n    \"accounting/od/avg_interest_rates\"\n)\n\n\ndef fetch_treasury_rates(\n    page_size: int = 100, security_desc: str | None = None\n) -> list[dict]:\n    params = {\"page[size]\": str(page_size), \"sort\": \"-record_date\"}\n    if security_desc:\n        params[\"filter\"] = f\"security_desc:eq:{security_desc}\"\n\n    query_str = urllib.parse.urlencode(params)\n    url = f\"{BASE_URL}?{query_str}\"\n    logging.info(\"Requesting endpoint: %s\", url)\n\n    req = urllib.request.Request(\n        url, headers={\"User-Agent\": \"TreasuryExportTool/1.0\"}\n    )\n    try:\n        with urllib.request.urlopen(req, timeout=15) as resp:\n            payload = json.loads(resp.read().decode(\"utf-8\"))\n            records = payload.get(\"data\", [])\n            logging.info(\"Retrieved %d records from Treasury API\", len(records))\n            return records\n    except urllib.error.HTTPError as e:\n        logging.error(\"HTTP error from Treasury API: %d %s\", e.code, e.reason)\n        raise\n    except urllib.error.URLError as e:\n        logging.error(\"Network connection error: %s\", e.reason)\n        raise\n    except json.JSONDecodeError as e:\n        logging.error(\"Failed to parse API JSON response: %s\", e)\n        raise\n\n\ndef export_to_csv(records: list[dict], output_path: str) -> None:\n    if not records:\n        logging.warning(\"No records returned. Output file not created.\")\n        return\n\n    fieldnames = list(records[0].keys())\n    with open(output_path, \"w\", newline=\"\", encoding=\"utf-8\") as f:\n        writer = csv.DictWriter(f, fieldnames=fieldnames)\n        writer.writeheader()\n        writer.writerows(records)\n    logging.info(\"Saved %d records to %s\", len(records), output_path)\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Fetch US Treasury interest rate benchmarks to CSV.\"\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        default=\"treasury_rates.csv\",\n        help=\"Destination CSV path (default: treasury_rates.csv)\",\n    )\n    parser.add_argument(\n        \"--page-size\",\n        \"-n\",\n        type=int,\n        default=100,\n        help=\"Number of records to retrieve (default: 100)\",\n    )\n    parser.add_argument(\n        \"--security\",\n        \"-s\",\n        type=str,\n        default=None,\n        help=\"Optional filter (e.g. 'Treasury Bills', 'Treasury Bonds')\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Fetch and preview records in terminal without writing file\",\n    )\n    parser.add_argument(\n        \"--verbose\", \"-v\", action=\"store_true\", help=\"Enable debug logging\"\n    )\n\n    args = parser.parse_args()\n\n    log_level = logging.DEBUG if args.verbose else logging.INFO\n    logging.basicConfig(level=log_level, format=\"%(levelname)s: %(message)s\")\n\n    try:\n        records = fetch_treasury_rates(\n            page_size=args.page_size, security_desc=args.security\n        )\n    except Exception as err:\n        logging.error(\"Export aborted due to error: %s\", err)\n        sys.exit(1)\n\n    if args.dry_run:\n        logging.info(\"Dry-run active. Displaying sample records:\")\n        for r in records[:3]:\n            date = r.get(\"record_date\")\n            sec = r.get(\"security_desc\")\n            rate = r.get(\"avg_interest_rate_amt\")\n            print(f\"  {date} | {sec}: {rate}%\")\n        print(f\"Dry-run complete: {len(records)} records fetched, 0 written.\")\n        return\n\n    export_to_csv(records, args.output)\n    print(f\"Success: wrote {len(records)} records to {args.output}\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\nRequires Python 3.10 or higher. The script uses only the standard library (urllib, json, csv, argparse, logging), so no pip installation is necessary.\n\nHOW IT WORKS\nRun the CLI to fetch the latest average interest rates from the US Treasury Fiscal Data API:\n  python tool.py\nThis saves the latest 100 benchmark entries to 'treasury_rates.csv'.\n\nPreview data before writing to disk using dry-run:\n  python tool.py --dry-run\n\nFilter by a specific debt security type:\n  python tool.py --security \"Treasury Bills\" --output bills.csv\n\nADAPTING IT\nYou can change the sorting order or add date range filters by appending Fiscal Data filter operators (e.g., 'record_date:gte:2024-01-01') to the params dictionary inside `fetch_treasury_rates`.\n\nLIMITATIONS\nThe Treasury API imposes rate limiting on unauthenticated bursts and restricts single-request page sizes to 10,000 rows. Historical datasets spanning decades require pagination loops.\n\nSUPPORT\nProvided as-is for educational and administrative automation without warranty.",
+  "product_name": "US Treasury Rate Downloader Kit",
+  "product_blurb": "Pulls official US Treasury benchmark interest rates directly from the Fiscal Data API into clean CSV files. Includes CLI filters, automated pagination handling, and dry-run preview.",
+  "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet"
+}

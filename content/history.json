@@ -67,7 +67,9 @@
     "2026-12-13T12:00:00+02:00": "ENCjsYqd9oA",
     "2026-12-13T18:00:00+02:00": "-Lng_kRkMqY",
     "2026-12-14T12:00:00+02:00": "Ff90NakQYnE",
-    "2026-12-14T18:00:00+02:00": "LwXTNmTdwg0"
+    "2026-12-14T18:00:00+02:00": "LwXTNmTdwg0",
+    "2026-12-15T12:00:00+02:00": "7zyEnvm4v9I",
+    "2026-12-15T18:00:00+02:00": "apUG3f7rZxY"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -489,6 +491,20 @@
       "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first",
       "ep": 60,
       "publishAt": "2026-12-14T16:00:00.000Z"
+    },
+    "7zyEnvm4v9I": {
+      "slug": "normalize-messy-dates-csv-python",
+      "title": "Normalize Messy Date Columns in CSV with Python",
+      "pillar": "Automate a boring spreadsheet or CSV task with Python",
+      "ep": 61,
+      "publishAt": "2026-12-15T10:00:00.000Z"
+    },
+    "apUG3f7rZxY": {
+      "slug": "extract-billable-hours-pdf-timesheets-python",
+      "title": "Extract Billable Hours from PDF Timesheets in Python",
+      "pillar": "Extract data from PDFs or text files you own with a short script",
+      "ep": 62,
+      "publishAt": "2026-12-15T16:00:00.000Z"
     }
   },
   "replied": []
