@@ -69,7 +69,9 @@
     "2026-12-14T12:00:00+02:00": "Ff90NakQYnE",
     "2026-12-14T18:00:00+02:00": "LwXTNmTdwg0",
     "2026-12-15T12:00:00+02:00": "7zyEnvm4v9I",
-    "2026-12-15T18:00:00+02:00": "apUG3f7rZxY"
+    "2026-12-15T18:00:00+02:00": "apUG3f7rZxY",
+    "2026-12-17T12:00:00+02:00": "YqZx2iakMak",
+    "2026-12-17T18:00:00+02:00": "ugtL-zNbLUI"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -505,6 +507,20 @@
       "pillar": "Extract data from PDFs or text files you own with a short script",
       "ep": 62,
       "publishAt": "2026-12-15T16:00:00.000Z"
+    },
+    "YqZx2iakMak": {
+      "slug": "catch-unearned-discounts-python",
+      "title": "Catch Unearned Early-Pay Discounts with Python",
+      "pillar": "Spot duplicates or errors in business data with a few lines of pandas",
+      "ep": 63,
+      "publishAt": "2026-12-17T10:00:00.000Z"
+    },
+    "ugtL-zNbLUI": {
+      "slug": "add-live-excel-totals-with-python",
+      "title": "Add Live SUM Formulas to Excel Exports with Python",
+      "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
+      "ep": 64,
+      "publishAt": "2026-12-17T16:00:00.000Z"
     }
   },
   "replied": []

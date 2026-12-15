@@ -1,0 +1,52 @@
+{
+  "slug": "detect-vendor-overcharges-csv",
+  "title": "Detect Vendor Overcharges Across Two CSVs in Python",
+  "hook_text": "Catch vendor overcharges fast",
+  "description": "Audit vendor invoices against your contracted rate sheets using pandas in Python. Automatically flag overcharged SKUs and export discrepancy reports without manual spreadsheet lookups.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "spreadsheets",
+    "dataanalysis",
+    "automation"
+  ],
+  "code": "import pandas as pd\ninv = pd.read_csv(\"invoices.csv\")\nrates = pd.read_csv(\"contracts.csv\")\nm = inv.merge(rates, on=\"sku\")\nm[\"diff\"] = m[\"billed\"] - m[\"contract\"]\nover = m[m[\"diff\"] > 0]\nover.to_csv(\"audit.csv\", index=False)\nprint(f\"Flagged {len(over)} overcharges\")",
+  "beats": [
+    {
+      "voice": "Fourteen line items were billed above contract rates.",
+      "reveal": 0,
+      "badge": "AUDIT RESULT",
+      "output": "Flagged 14 overcharges"
+    },
+    {
+      "voice": "Instead of comparing line items row by row in Excel, load both CSVs in pandas.",
+      "reveal": 3,
+      "badge": "LOAD DATA",
+      "output": ""
+    },
+    {
+      "voice": "Merge the invoice with your agreed rate sheet on SKU, then subtract the contract price.",
+      "reveal": 5,
+      "badge": "MERGE & DIFF",
+      "output": ""
+    },
+    {
+      "voice": "Filter for positive differences and export the flagged rows straight to an audit spreadsheet.",
+      "reveal": 8,
+      "badge": "EXPORT FLAGS",
+      "output": "Flagged 14 overcharges"
+    },
+    {
+      "voice": "Say you review sixty invoices monthly; automated diff checks prevent costly overpayments. It only matches identical SKU strings, but it instantly spots when",
+      "reveal": 8,
+      "badge": "LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"tool.py - Reconcile vendor invoices against contract rate sheets.\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\nlogger = logging.getLogger(\"audit\")\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Audit billed rates in invoice CSV against contract rates CSV.\"\n    )\n    parser.add_argument(\n        \"--invoices\",\n        type=Path,\n        default=Path(\"invoices.csv\"),\n        help=\"Path to billed invoice CSV (default: invoices.csv)\",\n    )\n    parser.add_argument(\n        \"--contracts\",\n        type=Path,\n        default=Path(\"contracts.csv\"),\n        help=\"Path to agreed contract rates CSV (default: contracts.csv)\",\n    )\n    parser.add_argument(\n        \"--key\",\n        type=str,\n        default=\"sku\",\n        help=\"Column name to join on (default: sku)\",\n    )\n    parser.add_argument(\n        \"--billed-col\",\n        type=str,\n        default=\"billed\",\n        help=\"Column name for billed unit price (default: billed)\",\n    )\n    parser.add_argument(\n        \"--contract-col\",\n        type=str,\n        default=\"contract\",\n        help=\"Column name for contracted unit price (default: contract)\",\n    )\n    parser.add_argument(\n        \"--tolerance\",\n        type=float,\n        default=0.01,\n        help=\"Allowable price discrepancy threshold (default: 0.01)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        type=Path,\n        default=Path(\"audit.csv\"),\n        help=\"Path to save discrepancy report (default: audit.csv)\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Analyze discrepancies without saving the output file\",\n    )\n    return parser.parse_args()\n\n\ndef run_audit(args: argparse.Namespace) -> int:\n    if not args.invoices.is_file():\n        logger.error(\"Invoice file not found: %s\", args.invoices)\n        return 1\n    if not args.contracts.is_file():\n        logger.error(\"Contract rates file not found: %s\", args.contracts)\n        return 1\n\n    try:\n        df_inv = pd.read_csv(args.invoices)\n        df_rate = pd.read_csv(args.contracts)\n    except Exception as exc:\n        logger.error(\"Failed reading CSV files: %s\", exc)\n        return 1\n\n    for df, name, required in [\n        (df_inv, \"invoices\", [args.key, args.billed_col]),\n        (df_rate, \"contracts\", [args.key, args.contract_col]),\n    ]:\n        missing = [c for c in required if c not in df.columns]\n        if missing:\n            logger.error(\"Missing columns %s in %s\", missing, name)\n            return 1\n\n    # Normalize join keys (strip whitespace, string conversion)\n    df_inv[args.key] = df_inv[args.key].astype(str).str.strip()\n    df_rate[args.key] = df_rate[args.key].astype(str).str.strip()\n\n    merged = df_inv.merge(\n        df_rate[[args.key, args.contract_col]],\n        on=args.key,\n        how=\"left\",\n        suffixes=(\"\", \"_contract\"),\n    )\n\n    # Coerce prices to numeric, tracking invalid entries\n    merged[args.billed_col] = pd.to_numeric(merged[args.billed_col], errors=\"coerce\")\n    merged[args.contract_col] = pd.to_numeric(merged[args.contract_col], errors=\"coerce\")\n\n    unmatched = merged[merged[args.contract_col].isna()]\n    if len(unmatched) > 0:\n        logger.warning(\"Found %d items with no matching contract rate\", len(unmatched))\n\n    merged[\"price_diff\"] = merged[args.billed_col] - merged[args.contract_col]\n    overcharges = merged[merged[\"price_diff\"] > args.tolerance].copy()\n\n    logger.info(\"Total items evaluated: %d\", len(merged))\n    logger.info(\"Items with overcharge exceeding $%.2f: %d\", args.tolerance, len(overcharges))\n\n    if len(overcharges) > 0:\n        total_overcharge = overcharges[\"price_diff\"].sum()\n        logger.info(\"Total identified overcharge amount: $%.2f\", total_overcharge)\n\n    if args.dry_run:\n        logger.info(\"Dry-run enabled: skipping file export\")\n        return 0\n\n    if len(overcharges) > 0:\n        try:\n            overcharges.to_csv(args.output, index=False)\n            logger.info(\"Saved discrepancy report to: %s\", args.output)\n        except Exception as exc:\n            logger.error(\"Failed saving audit output: %s\", exc)\n            return 1\n    else:\n        logger.info(\"No overcharges found. No file generated.\")\n\n    return 0\n\n\ndef main():\n    args = parse_args()\n    sys.exit(run_audit(args))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "VENDOR OVERCHARGE AUDIT TOOL (tool.py)\n======================================\n\nSETUP\n1. Ensure Python 3.9+ is installed.\n2. Install pandas:\n   pip install pandas\n\nHOW IT WORKS\n`tool.py` compares billed prices on an invoice against contracted rates\nfrom an agreed pricing sheet.\nIt joins both CSV tables by a common identifier (e.g., `sku` or `item_id`),\ncalculates the exact difference, and flags any lines where the billed price\nexceeds the contracted rate past a configurable tolerance threshold.\n\nRun with defaults:\n  python tool.py\n\nCustomize input files, columns, and thresholds:\n  python tool.py --invoices current_bill.csv --contracts vendor_rates.csv \\\n                 --key part_number --billed-col unit_price \\\n                 --contract-col agreed_price --tolerance 0.05 \\\n                 --output overcharges.csv\n\nPreview output without creating files:\n  python tool.py --dry-run\n\nADAPTING IT\n- Multi-column keys: If your SKUs require matching by vendor code and item code,\n  modify `tool.py` to accept multiple keys in `df.merge()`.\n- Quantity multipliers: If your invoice has a `quantity` column, add a calculated\n  field `overcharges['total_overbill'] = overcharges['price_diff'] * overcharges['quantity']`\n  to calculate total dollar impact rather than unit variance.\n\nLIMITATIONS\n- Exact key matching: SKUs must match exactly after stripping whitespace.\n  Fuzzy string matching or partial part numbers will not link automatically.\n- Duplicate keys: If your contract sheet has duplicate keys with conflicting rates,\n  the merge can produce duplicated invoice lines. De-duplicate contracts first.\n\nSUPPORT\nProvided as-is for workflow automation. No warranties expressed or implied.\nAlways inspect discrepancy reports before initiating vendor payment disputes.",
+  "product_name": "Vendor Overcharge Audit Kit",
+  "product_blurb": "Automatically audits supplier invoice CSVs against agreed contract rate sheets to catch price discrepancies before payment. Includes tolerance thresholds, summary metrics, and clean error handling for discrepancy reporting.",
+  "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)"
+}
