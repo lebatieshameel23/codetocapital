@@ -71,7 +71,9 @@
     "2026-12-15T12:00:00+02:00": "7zyEnvm4v9I",
     "2026-12-15T18:00:00+02:00": "apUG3f7rZxY",
     "2026-12-17T12:00:00+02:00": "YqZx2iakMak",
-    "2026-12-17T18:00:00+02:00": "ugtL-zNbLUI"
+    "2026-12-17T18:00:00+02:00": "ugtL-zNbLUI",
+    "2026-12-18T12:00:00+02:00": "aYrWVwt8zJ8",
+    "2026-12-18T18:00:00+02:00": "6DDQk2KQ2jw"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -521,6 +523,20 @@
       "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
       "ep": 64,
       "publishAt": "2026-12-17T16:00:00.000Z"
+    },
+    "aYrWVwt8zJ8": {
+      "slug": "pull-us-treasury-rates-to-csv",
+      "title": "Pull Live US Treasury Rates to CSV with Python",
+      "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet",
+      "ep": 65,
+      "publishAt": "2026-12-18T10:00:00.000Z"
+    },
+    "6DDQk2KQ2jw": {
+      "slug": "sort-downloads-by-category-python",
+      "title": "Sort Downloads into Categories with Python",
+      "pillar": "Rename, sort or clean up hundreds of files in one command",
+      "ep": 66,
+      "publishAt": "2026-12-18T16:00:00.000Z"
     }
   },
   "replied": []
