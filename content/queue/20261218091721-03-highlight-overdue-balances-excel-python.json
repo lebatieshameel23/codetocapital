@@ -1,0 +1,52 @@
+{
+  "slug": "highlight-overdue-balances-excel-python",
+  "title": "Highlight Overdue Balances in Excel with Python",
+  "hook_text": "Style overdue balances instantly",
+  "description": "Transform messy transaction CSVs into clean Excel reports with overdue balances styled automatically. Run it from your terminal to flag aging invoices without manual spreadsheet work.",
+  "tags": [
+    "python",
+    "excel",
+    "openpyxl",
+    "automation",
+    "smallbusiness",
+    "accounting"
+  ],
+  "code": "import csv, openpyxl as ox\nfrom openpyxl.styles import Font\nwb = ox.Workbook()\nws, red = wb.active, Font(color=\"FF0000\")\nfor r in csv.reader(open(\"raw.csv\")):\n    ws.append(r)\n    if r[2].isdigit() and int(r[2]) > 30:\n        ws.cell(ws.max_row, 3).font = red\nwb.save(\"overdue.xlsx\")\nprint(\"wrote overdue.xlsx\")",
+  "beats": [
+    {
+      "voice": "To get an overdue balance report generated in seconds, you do not need to click through spreadsheets by hand.",
+      "reveal": 0,
+      "badge": "RESULT FIRST",
+      "output": "wrote overdue.xlsx"
+    },
+    {
+      "voice": "Open up Python, import openpyxl and CSV, then spin up a fresh workbook with an alert font.",
+      "reveal": 4,
+      "badge": "SETUP WORKBOOK",
+      "output": ""
+    },
+    {
+      "voice": "Stream through your raw export row by row and append each transaction straight into the sheet.",
+      "reveal": 6,
+      "badge": "LOAD ROWS",
+      "output": ""
+    },
+    {
+      "voice": "Whenever the days column exceeds thirty, apply the red highlight directly to that overdue balance.",
+      "reveal": 8,
+      "badge": "FLAG OVERDUE",
+      "output": "wrote overdue.xlsx"
+    },
+    {
+      "voice": "Headers and non-numeric columns need boundary checks first, but you can still run this...",
+      "reveal": 10,
+      "badge": "REAL LIMITATION",
+      "output": "wrote overdue.xlsx"
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Build formatted Excel reports with highlighted overdue balances.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport os\nimport sys\nimport openpyxl\nfrom openpyxl.styles import Font, PatternFill\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\nlogger = logging.getLogger(\"tool\")\n\n\ndef highlight_overdue(\n    input_csv: str,\n    output_xlsx: str,\n    days_col: int,\n    threshold: int,\n    has_header: bool = True,\n) -> int:\n    \"\"\"Read a CSV, write an Excel sheet, and highlight rows exceeding threshold.\"\"\"\n    if not os.path.exists(input_csv):\n        logger.error(\"Input CSV file not found: %s\", input_csv)\n        return 0\n\n    wb = openpyxl.Workbook()\n    ws = wb.active\n    ws.title = \"Aging Report\"\n\n    alert_font = Font(color=\"9C0006\", bold=True)\n    alert_fill = PatternFill(\n        start_color=\"FFC7CE\", end_color=\"FFC7CE\", fill_type=\"solid\"\n    )\n\n    flagged_count = 0\n    total_rows = 0\n\n    with open(input_csv, mode=\"r\", encoding=\"utf-8\", errors=\"replace\") as f:\n        reader = csv.reader(f)\n        for row_idx, row in enumerate(reader):\n            if not row:\n                continue\n            ws.append(row)\n            total_rows += 1\n\n            if has_header and row_idx == 0:\n                continue\n\n            if len(row) > days_col:\n                val_str = row[days_col].strip()\n                try:\n                    days_val = float(val_str)\n                    if days_val > threshold:\n                        cell = ws.cell(row=ws.max_row, column=days_col + 1)\n                        cell.font = alert_font\n                        cell.fill = alert_fill\n                        flagged_count += 1\n                except ValueError:\n                    pass\n\n    wb.save(output_xlsx)\n    logger.info(\n        \"Wrote %d rows (%d flagged) to %s\",\n        total_rows,\n        flagged_count,\n        output_xlsx,\n    )\n    return flagged_count\n\n\ndef main():\n    parser = argparse.ArgumentParser(\n        description=\"Convert raw CSV to a highlighted Excel aging report.\"\n    )\n    parser.add_argument(\n        \"--input\",\n        \"-i\",\n        default=\"raw.csv\",\n        help=\"Path to input CSV file (default: raw.csv)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        default=\"overdue.xlsx\",\n        help=\"Path to output Excel file (default: overdue.xlsx)\",\n    )\n    parser.add_argument(\n        \"--col\",\n        \"-c\",\n        type=int,\n        default=2,\n        help=\"Zero-based index of aging/days column (default: 2)\",\n    )\n    parser.add_argument(\n        \"--threshold\",\n        \"-t\",\n        type=int,\n        default=30,\n        help=\"Days threshold to trigger highlight (default: 30)\",\n    )\n    parser.add_argument(\n        \"--no-header\",\n        action=\"store_true\",\n        help=\"Set if CSV does not contain a header row\",\n    )\n\n    args = parser.parse_args()\n    try:\n        highlight_overdue(\n            input_csv=args.input,\n            output_xlsx=args.output,\n            days_col=args.col,\n            threshold=args.threshold,\n            has_header=not args.no_header,\n        )\n    except Exception as exc:\n        logger.error(\"Processing failed: %s\", exc)\n        sys.exit(1)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8 or higher is installed.\n2. Install required dependencies:\n   pip install openpyxl\n3. Place your raw transaction or invoice export as raw.csv in the same folder.\n\nHOW IT WORKS\ntool.py reads records from a CSV file and creates a polished Excel workbook. It examines each row's aging value in the selected column. If an entry exceeds your configured threshold (e.g. 30 days), the script highlights the corresponding cell with bold red text and a light-red warning fill. Run it with default settings:\n   python tool.py\nOr specify custom parameters:\n   python tool.py --input invoices.csv --output audit.xlsx --col 3 --threshold 45\n\nADAPTING IT\n- Change the styling: modify `alert_fill` and `alert_font` in tool.py to match your company branding or Excel theme.\n- Multiple thresholds: add secondary conditions to apply yellow highlights for balances between 15 and 30 days.\n- Row-level highlighting: iterate over every cell in `ws[ws.max_row]` instead of just the target column to color the full row.\n\nLIMITATIONS\n- Assumes input values in the target column can be parsed into numbers. Blank rows and header titles are safely skipped.\n- Does not alter original dates into day-offsets; requires an existing aging/days numeric column in the raw CSV.\n\nSUPPORT\nSoftware is provided as-is without warranty. Test output files against your internal reporting guidelines before relying on them for accounting reconciliation.",
+  "product_name": "Excel Aging Report Highlighter",
+  "product_blurb": "Automate invoice aging reviews by formatting raw CSV exports into styled Excel reports with custom threshold highlights. A lightweight CLI tool that eliminates repetitive conditional formatting in spreadsheets.",
+  "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl"
+}

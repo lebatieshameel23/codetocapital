@@ -73,7 +73,9 @@
     "2026-12-17T12:00:00+02:00": "YqZx2iakMak",
     "2026-12-17T18:00:00+02:00": "ugtL-zNbLUI",
     "2026-12-18T12:00:00+02:00": "aYrWVwt8zJ8",
-    "2026-12-18T18:00:00+02:00": "6DDQk2KQ2jw"
+    "2026-12-18T18:00:00+02:00": "6DDQk2KQ2jw",
+    "2026-12-19T12:00:00+02:00": "ItCFzAudLwU",
+    "2026-12-19T18:00:00+02:00": "2ptn0-LVmJQ"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -537,6 +539,20 @@
       "pillar": "Rename, sort or clean up hundreds of files in one command",
       "ep": 66,
       "publishAt": "2026-12-18T16:00:00.000Z"
+    },
+    "ItCFzAudLwU": {
+      "slug": "detect-vendor-overcharges-csv",
+      "title": "Detect Vendor Overcharges Across Two CSVs in Python",
+      "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)",
+      "ep": 67,
+      "publishAt": "2026-12-19T10:00:00.000Z"
+    },
+    "2ptn0-LVmJQ": {
+      "slug": "extract-statement-balances-python",
+      "title": "Extract Bank Statement Balances with Python",
+      "pillar": "Extract data from PDFs or text files you own with a short script",
+      "ep": 68,
+      "publishAt": "2026-12-19T16:00:00.000Z"
     }
   },
   "replied": []

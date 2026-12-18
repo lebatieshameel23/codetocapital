@@ -1,0 +1,52 @@
+{
+  "slug": "extract-statement-balances-python",
+  "title": "Extract Bank Statement Balances with Python",
+  "hook_text": "Pull Statement Balances in Python",
+  "description": "Quickly parse ending balances from bank and vendor PDF statements into a clean terminal report. Learn how Python standard tools and pypdf automate weekly financial audits.",
+  "tags": [
+    "python",
+    "pypdf",
+    "pdf-automation",
+    "accounting",
+    "bookkeeping",
+    "small-business"
+  ],
+  "code": "from pathlib import Path\nimport re, pypdf\n\npat = re.compile(r\"Balance:\\s*\\$([\\d,.]+)\")\nfor f in Path(\".\").glob(\"*.pdf\"):\n    t = pypdf.PdfReader(f).pages[0]\n    txt = t.extract_text() or \"\"\n    m = pat.search(txt)\n    if m:\n        print(f\"{f.name}: ${m.group(1)}\")",
+  "beats": [
+    {
+      "voice": "This task eats an hour every Friday. Here is how to make it a single command.",
+      "reveal": 2,
+      "badge": "Batch PDF extraction",
+      "output": ""
+    },
+    {
+      "voice": "Point Python at your statement folder and compile a pattern matching ending balances.",
+      "reveal": 5,
+      "badge": "Match statement balance",
+      "output": ""
+    },
+    {
+      "voice": "Read the first page of every PDF and pull out the raw text.",
+      "reveal": 7,
+      "badge": "Read PDF text",
+      "output": ""
+    },
+    {
+      "voice": "Run the regex search to capture the dollar total instantly.",
+      "reveal": 10,
+      "badge": "Extracted balances",
+      "output": "bank_oct.pdf: $12,450.80"
+    },
+    {
+      "voice": "Scanned image PDFs need OCR first, but never open digital statements by hand, because...",
+      "reveal": 10,
+      "badge": "Digital PDFs only",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Extract statement balances from PDF files into CSV or console output.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport re\nimport sys\nfrom pathlib import Path\nfrom typing import List, Tuple\n\ntry:\n    import pypdf\nexcept ImportError:\n    pypdf = None\n\n\ndef setup_logger(verbose: bool) -> logging.Logger:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(\n        level=level,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%H:%M:%S\",\n    )\n    return logging.getLogger(\"statement_extractor\")\n\n\ndef extract_balance_from_pdf(\n    pdf_path: Path, pattern: re.Pattern, max_pages: int\n) -> Tuple[Path, str, str]:\n    if pypdf is None:\n        raise RuntimeError(\"pypdf package is required. Install via 'pip install pypdf'.\")\n    try:\n        reader = pypdf.PdfReader(str(pdf_path))\n        if reader.is_encrypted:\n            try:\n                reader.decrypt(\"\")\n            except Exception:\n                return pdf_path, \"\", \"Encrypted PDF\"\n\n        pages_to_check = min(len(reader.pages), max_pages)\n        for page_idx in range(pages_to_check):\n            text = reader.pages[page_idx].extract_text() or \"\"\n            match = pattern.search(text)\n            if match:\n                return pdf_path, match.group(1), \"Found\"\n        return pdf_path, \"\", \"Balance pattern not found\"\n    except Exception as exc:\n        return pdf_path, \"\", f\"Read error: {exc}\"\n\n\ndef process_folder(\n    folder: Path,\n    regex_str: str,\n    max_pages: int,\n    output_csv: Path | None,\n    logger: logging.Logger,\n) -> List[Tuple[Path, str, str]]:\n    compiled_pat = re.compile(regex_str, re.IGNORECASE)\n    pdf_files = sorted(folder.glob(\"*.pdf\"))\n    if not pdf_files:\n        logger.warning(f\"No PDF files found in directory: {folder}\")\n        return []\n\n    logger.info(f\"Scanning {len(pdf_files)} PDF files in '{folder}'...\")\n    results = []\n    for pdf_path in pdf_files:\n        logger.debug(f\"Processing {pdf_path.name}...\")\n        path, balance, status = extract_balance_from_pdf(pdf_path, compiled_pat, max_pages)\n        results.append((path, balance, status))\n        if balance:\n            logger.info(f\"  {path.name} -> ${balance}\")\n        else:\n            logger.warning(f\"  {path.name} -> {status}\")\n\n    if output_csv:\n        try:\n            with open(output_csv, \"w\", newline=\"\", encoding=\"utf-8\") as f:\n                writer = csv.writer(f)\n                writer.writerow([\"Filename\", \"Balance\", \"Status\"])\n                for path, balance, status in results:\n                    writer.writerow([path.name, balance, status])\n            logger.info(f\"Summary written to {output_csv.resolve()}\")\n        except OSError as err:\n            logger.error(f\"Failed to write CSV output: {err}\")\n\n    return results\n\n\ndef build_parser() -> argparse.ArgumentParser:\n    parser = argparse.ArgumentParser(\n        description=\"Extract ending balances from bank and vendor PDF statements.\"\n    )\n    parser.add_argument(\n        \"folder\",\n        type=Path,\n        nargs=\"?\",\n        default=Path(\".\"),\n        help=\"Directory containing PDF statements (default: current directory).\",\n    )\n    parser.add_argument(\n        \"-o\",\n        \"--output\",\n        type=Path,\n        default=None,\n        help=\"Optional path to write CSV output summary.\",\n    )\n    parser.add_argument(\n        \"-p\",\n        \"--pattern\",\n        type=str,\n        default=r\"(?:Ending\\s+)?Balance:\\s*\\$?\\s*([\\d,]+\\.\\d{2})\",\n        help=\"Regex pattern with one capturing group for the balance amount.\",\n    )\n    parser.add_argument(\n        \"--max-pages\",\n        type=int,\n        default=2,\n        help=\"Maximum pages per PDF to inspect (default: 2).\",\n    )\n    parser.add_argument(\n        \"-v\",\n        \"--verbose\",\n        action=\"store_true\",\n        help=\"Enable detailed debug logging.\",\n    )\n    return parser\n\n\ndef main() -> None:\n    parser = build_parser()\n    args = parser.parse_args()\n    logger = setup_logger(args.verbose)\n\n    if not args.folder.is_dir():\n        logger.error(f\"Target folder does not exist or is not a directory: {args.folder}\")\n        sys.exit(1)\n\n    results = process_folder(\n        folder=args.folder,\n        regex_str=args.pattern,\n        max_pages=args.max_pages,\n        output_csv=args.output,\n        logger=logger,\n    )\n    found_count = sum(1 for _, bal, _ in results if bal)\n    logger.info(f\"Completed: extracted balances for {found_count}/{len(results)} statements.\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9 or higher is installed.\n2. Install the required PDF parsing library:\n   pip install pypdf\n3. Place tool.py in a directory of your choice.\n\nHOW IT WORKS\ntool.py scans a folder for PDF files, checks the first few pages of each file, and extracts ending balance amounts using regular expressions. You can run it against any directory:\n\n  python tool.py ./statements\n\nTo export the results directly into a spreadsheet for bookkeeping:\n\n  python tool.py ./statements -o balances.csv\n\nADAPTING IT\nDifferent banks and credit unions format statement summaries differently (for example, \"Ending Balance: $1,234.56\" versus \"New Balance $1,234.56\"). You can customize the regex pattern directly from the command line without editing the code:\n\n  python tool.py ./statements -p \"New Balance\\s*\\$?([\\d,]+\\.\\d{2})\"\n\nIf your institution puts statement summaries on page 2 or 3, increase the page scan depth:\n\n  python tool.py ./statements --max-pages 5\n\nLIMITATIONS\nThis script extracts embedded text layers from native digital PDFs. It cannot read scanned image-only PDFs without an optical character recognition (OCR) pre-processing step. Strongly encrypted PDFs that require a password will also be reported as skipped.\n\nSUPPORT\nThis script is provided as educational automation tooling under the MIT License without warranty of any kind. Verify extracted numbers against original statements before filing tax or reconciliation records.",
+  "product_name": "PDF Statement Balance Extractor",
+  "product_blurb": "Extract ending account balances across hundreds of bank or vendor statements directly into a CSV summary. Save hours of manual copy-pasting during monthly financial reviews without sending sensitive data to third-party tools.",
+  "pillar": "Extract data from PDFs or text files you own with a short script"
+}

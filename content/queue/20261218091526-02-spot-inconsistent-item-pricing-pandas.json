@@ -1,0 +1,52 @@
+{
+  "slug": "spot-inconsistent-item-pricing-pandas",
+  "title": "Spot Inconsistent Item Pricing with 8 Lines of Python",
+  "hook_text": "Catch conflicting prices instantly",
+  "description": "Find orders or invoices where the same SKU is billed at multiple different prices using pandas. Automate spreadsheet pricing audits before releasing vendor payments.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "data audit",
+    "spreadsheets",
+    "automation"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"orders.csv\")\nbad = df.groupby(\"sku\").filter(\n    lambda g: g[\"price\"].nunique() > 1\n)\ncols = [\"sku\", \"vendor\", \"price\"]\nprint(bad[cols].sort_values(\"sku\"))",
+  "beats": [
+    {
+      "voice": "There's a three-line pandas check that catches conflicting prices across your purchase orders.",
+      "reveal": 3,
+      "badge": "Audit item prices",
+      "output": ""
+    },
+    {
+      "voice": "If a vendor charges forty dollars on row two and forty-eight on row five, manual review misses it.",
+      "reveal": 3,
+      "badge": "Hidden price hikes",
+      "output": ""
+    },
+    {
+      "voice": "Group by SKU, then filter for groups where unique price values exceed one.",
+      "reveal": 6,
+      "badge": "Filter discrepancies",
+      "output": ""
+    },
+    {
+      "voice": "Run it, and pandas isolates every inconsistent line item side by side.",
+      "reveal": 8,
+      "badge": "Instant audit",
+      "output": "0  SKU-104  Apex    42.50\n3  SKU-104  Zenith  48.00"
+    },
+    {
+      "voice": "It expects exact SKU codes, but checking this before paying bills catches quiet margin leaks...",
+      "reveal": 8,
+      "badge": "Exact SKU match",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py: Spot inconsistent unit pricing across order and invoice records.\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Identify SKUs or items billed at multiple different prices.\"\n    )\n    parser.add_argument(\n        \"--input\",\n        \"-i\",\n        default=\"orders.csv\",\n        help=\"Path to source CSV file (default: orders.csv)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        default=\"price_discrepancies.csv\",\n        help=\"Path to export discrepancies (default: price_discrepancies.csv)\",\n    )\n    parser.add_argument(\n        \"--sku-col\",\n        default=\"sku\",\n        help=\"Column name for item identifier (default: sku)\",\n    )\n    parser.add_argument(\n        \"--price-col\",\n        default=\"price\",\n        help=\"Column name for unit price (default: price)\",\n    )\n    parser.add_argument(\n        \"--normalize-sku\",\n        action=\"store_true\",\n        help=\"Strip whitespace and uppercase SKUs before comparing\",\n    )\n    return parser.parse_args()\n\n\ndef audit_pricing(\n    input_path: Path,\n    sku_col: str,\n    price_col: str,\n    normalize: bool,\n) -> pd.DataFrame:\n    if not input_path.exists():\n        raise FileNotFoundError(f\"Input file not found: {input_path}\")\n\n    df = pd.read_csv(input_path)\n\n    for col in (sku_col, price_col):\n        if col not in df.columns:\n            raise KeyError(f\"Required column '{col}' missing from {input_path.name}\")\n\n    work = df.copy()\n    if normalize:\n        work[sku_col] = work[sku_col].astype(str).str.strip().str.upper()\n\n    work[price_col] = pd.to_numeric(work[price_col], errors=\"coerce\")\n    valid = work.dropna(subset=[sku_col, price_col])\n\n    mismatched = valid.groupby(sku_col).filter(\n        lambda grp: grp[price_col].nunique() > 1\n    )\n    return mismatched.sort_values(by=[sku_col, price_col])\n\n\ndef main() -> None:\n    args = parse_args()\n    src = Path(args.input)\n    dst = Path(args.output)\n\n    try:\n        discrepancies = audit_pricing(\n            input_path=src,\n            sku_col=args.sku_col,\n            price_col=args.price_col,\n            normalize=args.normalize_sku,\n        )\n    except Exception as exc:\n        logging.error(\"Audit failed: %s\", exc)\n        raise SystemExit(1) from exc\n\n    count = discrepancies[args.sku_col].nunique()\n    if count == 0:\n        logging.info(\"No price discrepancies detected across records.\")\n        return\n\n    logging.warning(\"Found %d items with multiple distinct unit prices.\", count)\n    discrepancies.to_csv(dst, index=False)\n    logging.info(\"Wrote %d flagged rows to %s\", len(discrepancies), dst)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. Install pandas:\n   pip install pandas\n3. Place your data file in the project folder (e.g. orders.csv).\n\nHOW IT WORKS\ntool.py scans order or invoice line items and checks whether identical SKU codes carry more than one distinct unit price. It filters rows into a report CSV so financial controllers can inspect overcharges or unapplied contract rates before disbursing funds.\nRun the tool:\n   python tool.py --input orders.csv --output audit.csv\n\nADAPTING IT\n- Custom column names: Use --sku-col \"Item Number\" --price-col \"Unit Cost\"\n- Clean messy text: Pass --normalize-sku to strip accidental outer spacing and ignore case differences.\n- Filter by vendor: Group by both vendor and SKU inside audit_pricing() if different suppliers naturally charge different prices.\n\nLIMITATIONS\n- The script performs an exact equality check on unit prices. If small fractional rounding differences (like $10.001 vs $10.00) exist, consider rounding prices prior to checking.\n- Does not detect date-based valid price changes over long historical timelines unless scoped to a single billing period.\n\nSUPPORT\nDistributed under standard MIT license terms with no warranty. Verify all audit findings against contract agreements prior to disputing vendor invoices.",
+  "product_name": "Inconsistent Pricing Audit CLI",
+  "product_blurb": "Quickly inspect procurement spreadsheets to catch inconsistent item pricing across invoices before payment. Flexible command-line flags let you clean messy SKU codes and export clean audit reports in seconds.",
+  "pillar": "Spot duplicates or errors in business data with a few lines of pandas"
+}
