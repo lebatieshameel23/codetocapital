@@ -75,7 +75,9 @@
     "2026-12-18T12:00:00+02:00": "aYrWVwt8zJ8",
     "2026-12-18T18:00:00+02:00": "6DDQk2KQ2jw",
     "2026-12-19T12:00:00+02:00": "ItCFzAudLwU",
-    "2026-12-19T18:00:00+02:00": "2ptn0-LVmJQ"
+    "2026-12-19T18:00:00+02:00": "2ptn0-LVmJQ",
+    "2026-12-20T12:00:00+02:00": "rtzZemSMmAQ",
+    "2026-12-20T18:00:00+02:00": "62tnAnJb-dM"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -553,6 +555,20 @@
       "pillar": "Extract data from PDFs or text files you own with a short script",
       "ep": 68,
       "publishAt": "2026-12-19T16:00:00.000Z"
+    },
+    "rtzZemSMmAQ": {
+      "slug": "spot-inconsistent-item-pricing-pandas",
+      "title": "Spot Inconsistent Item Pricing with 8 Lines of Python",
+      "pillar": "Spot duplicates or errors in business data with a few lines of pandas",
+      "ep": 69,
+      "publishAt": "2026-12-20T10:00:00.000Z"
+    },
+    "62tnAnJb-dM": {
+      "slug": "highlight-overdue-balances-excel-python",
+      "title": "Highlight Overdue Balances in Excel with Python",
+      "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
+      "ep": 70,
+      "publishAt": "2026-12-20T16:00:00.000Z"
     }
   },
   "replied": []

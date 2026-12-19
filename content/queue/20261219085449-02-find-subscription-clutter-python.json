@@ -1,0 +1,52 @@
+{
+  "slug": "find-subscription-clutter-python",
+  "title": "Find Subscription Clutter in 9 Lines of Python",
+  "hook_text": "FIND SUBSCRIPTION CLUTTER FAST",
+  "description": "Scan your inbox for bulk subscription headers and preview matches safely with Python IMAP. Includes a complete command-line tool with dry-run safety and archive support.",
+  "tags": [
+    "python",
+    "imap",
+    "emailautomation",
+    "productivity",
+    "inboxzero",
+    "pythonscript"
+  ],
+  "code": "import imaplib\nm = imaplib.IMAP4_SSL(\"imap.mail.com\")\nm.login(\"me@work.com\", \"app-pass\")\nm.select(\"INBOX\")\nq = 'HEADER List-Unsubscribe \"\"'\n_, [uids] = m.search(None, q)\nfor u in uids.split():\n    print(f\"DRY RUN: archive {u.decode()}\")\nm.logout()",
+  "beats": [
+    {
+      "voice": "Twenty unread newsletters are flagged and queued for archive without touching your primary inbox.",
+      "reveal": 0,
+      "badge": "Dry-run output",
+      "output": "DRY RUN: archive 1042"
+    },
+    {
+      "voice": "Connect over secure IMAP using an app password and open your inbox.",
+      "reveal": 4,
+      "badge": "Secure connection",
+      "output": ""
+    },
+    {
+      "voice": "Query the server directly for the list-unsubscribe header to catch recurring mail.",
+      "reveal": 6,
+      "badge": "Filter headers",
+      "output": ""
+    },
+    {
+      "voice": "Print every matching ID in dry-run mode first, so you verify before moving anything.",
+      "reveal": 8,
+      "badge": "Safe preview",
+      "output": "DRY RUN: archive 1043"
+    },
+    {
+      "voice": "Server rate limits apply on huge folders, but testing in dry-run mode guarantees you verify every item before...",
+      "reveal": 9,
+      "badge": "Server limits",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Inspect and archive newsletter emails over IMAP safely.\n\nConnects to an IMAP mailbox, locates messages containing subscription\nheaders (like List-Unsubscribe), and displays or moves them. Defaults\nto a dry-run mode to prevent accidental mailbox alterations.\n\"\"\"\n\nimport argparse\nimport email\nfrom email.header import decode_header\nimport imaplib\nimport logging\nimport os\nimport sys\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n)\nlogger = logging.getLogger(\"tool\")\n\n\ndef decode_mime_words(raw_val: str) -> str:\n    \"\"\"Decode RFC 2047 encoded email header text safely.\"\"\"\n    if not raw_val:\n        return \"(None)\"\n    decoded_parts = []\n    for part, enc in decode_header(raw_val):\n        if isinstance(part, bytes):\n            decoded_parts.append(part.decode(enc or \"utf-8\", errors=\"replace\"))\n        else:\n            decoded_parts.append(str(part))\n    return \"\".join(decoded_parts)\n\n\ndef process_inbox(\n    host: str,\n    user: str,\n    password: str,\n    source_folder: str = \"INBOX\",\n    dest_folder: str = \"Archive\",\n    dry_run: bool = True,\n    max_count: int = 50,\n) -> None:\n    \"\"\"Find newsletter messages and move or preview them.\"\"\"\n    try:\n        mail = imaplib.IMAP4_SSL(host)\n    except Exception as exc:\n        logger.error(\"Failed to connect to host %s: %s\", host, exc)\n        sys.exit(1)\n\n    try:\n        mail.login(user, password)\n        logger.info(\"Logged in as %s\", user)\n        status, _ = mail.select(f'\"{source_folder}\"')\n        if status != \"OK\":\n            logger.error(\"Folder '%s' not accessible.\", source_folder)\n            mail.logout()\n            return\n\n        # Search for messages containing unsubscribe metadata\n        query = 'HEADER List-Unsubscribe \"\"'\n        status, [msg_ids] = mail.search(None, query)\n        if status != \"OK\" or not msg_ids:\n            logger.info(\"No matching subscription emails found.\")\n            mail.logout()\n            return\n\n        ids = msg_ids.split()[:max_count]\n        logger.info(\"Identified %d candidate email(s).\", len(ids))\n\n        for num in ids:\n            _, data = mail.fetch(num, \"(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])\")\n            if not data or not data[0]:\n                continue\n            raw_msg = email.message_from_bytes(data[0][1])\n            subject = decode_mime_words(raw_msg.get(\"Subject\", \"\"))\n            sender = decode_mime_words(raw_msg.get(\"From\", \"\"))\n            num_str = num.decode(errors=\"replace\")\n\n            if dry_run:\n                logger.info(\"[DRY RUN] Would archive #%s: '%s' from %s\", num_str, subject, sender)\n            else:\n                logger.info(\"Moving #%s: '%s'\", num_str, subject)\n                copy_res, _ = mail.copy(num, f'\"{dest_folder}\"')\n                if copy_res == \"OK\":\n                    mail.store(num, \"+FLAGS\", \"\\\\Deleted\")\n                else:\n                    logger.warning(\"Failed copying message #%s to %s\", num_str, dest_folder)\n\n        if not dry_run:\n            mail.expunge()\n            logger.info(\"Archive completed and changes expunged.\")\n        else:\n            logger.info(\"Dry run completed. No emails were modified or moved.\")\n\n        mail.logout()\n    except imaplib.IMAP4.error as err:\n        logger.error(\"IMAP protocol error: %s\", err)\n    except Exception as exc:\n        logger.error(\"Unexpected error during mailbox operation: %s\", exc)\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(description=\"Safely identify and triage newsletter subscriptions.\")\n    parser.add_argument(\"--host\", default=os.getenv(\"IMAP_HOST\", \"imap.gmail.com\"), help=\"IMAP server host\")\n    parser.add_argument(\"--user\", default=os.getenv(\"IMAP_USER\"), help=\"Email address / username\")\n    parser.add_argument(\"--password\", default=os.getenv(\"IMAP_PASSWORD\"), help=\"App password or token\")\n    parser.add_argument(\"--source\", default=\"INBOX\", help=\"Folder to scan\")\n    parser.add_argument(\"--dest\", default=\"Archive\", help=\"Destination folder for archiving\")\n    parser.add_argument(\"--max\", type=int, default=25, help=\"Maximum messages to evaluate\")\n    parser.add_argument(\"--execute\", action=\"store_true\", help=\"Commit changes (default is dry-run preview)\")\n\n    args = parser.parse_args()\n\n    if not args.user or not args.password:\n        logger.error(\"Credentials required. Set IMAP_USER and IMAP_PASSWORD or pass --user and --password.\")\n        sys.exit(1)\n\n    process_inbox(\n        host=args.host,\n        user=args.user,\n        password=args.password,\n        source_folder=args.source,\n        dest_folder=args.dest,\n        dry_run=not args.execute,\n        max_count=args.max,\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8 or newer is installed. This script uses only standard library modules (imaplib, email, argparse, logging).\n2. Create an App Password in your email account (e.g., Google Account -> Security -> App Passwords). Do not use your primary personal password.\n3. Configure your credentials via environment variables for safety:\n     export IMAP_HOST=\"imap.gmail.com\"\n     export IMAP_USER=\"you@example.com\"\n     export IMAP_PASSWORD=\"your-16-char-app-password\"\n\nHOW IT WORKS\ntool.py runs in safe preview (dry-run) mode by default. It issues an IMAP search query checking for the 'List-Unsubscribe' header, which identifies automated newsletters and marketing blasts. In dry-run mode, it inspects subjects and senders without modifying your messages. Passing the --execute flag copies matches to the designated destination folder and flags the source email for deletion.\n\nADAPTING IT\n- Change search parameters: Adjust the query variable inside process_inbox() to search for different criteria (e.g., 'FROM \"newsletter@domain.com\"').\n- Destination folder: Set --dest=\"Newsletters\" or --dest=\"[Gmail]/Trash\" to fit your specific folder naming scheme.\n- Batch sizing: Adjust --max=100 to process emails in controlled batches.\n\nLIMITATIONS\n- Mail providers throttle rapid IMAP calls. Searching large folders with tens of thousands of items can time out.\n- Header presence does not guarantee an email is junk; critical transaction receipts occasionally include unsubscribe links. Always review the dry run output first.\n\nSUPPORT\nThis script is provided as-is with no warranty under the MIT License. Verify actions on non-critical mailboxes first.",
+  "product_name": "Inbox Newsletter Auditor & Safe Archiver",
+  "product_blurb": "Find automated subscription clutter and preview matches safely using Python IMAP. Features a protected dry-run mode and customizable batch archiving to keep mailboxes organized.",
+  "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first"
+}

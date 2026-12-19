@@ -1,0 +1,52 @@
+{
+  "slug": "export-us-inflation-history-to-csv",
+  "title": "Export US Inflation History to CSV with Python",
+  "hook_text": "Free zero-key US inflation API",
+  "description": "Pull official historical US inflation benchmarks directly from the World Bank API into a clean spreadsheet. Learn how to query open macro data with Python in under thirty seconds.",
+  "tags": [
+    "python",
+    "world bank api",
+    "inflation data",
+    "cpi",
+    "economic data",
+    "data automation"
+  ],
+  "code": "import csv, requests\n\nu = \"http://api.worldbank.org/v2/country/US\"\nu += \"/indicator/FP.CPI.TOTL.ZG?format=json\"\nraw = requests.get(u, timeout=10).json()[1]\nwith open(\"cpi.csv\", \"w\", newline=\"\") as f:\n    w = csv.writer(f)\n    w.writerow([\"year\", \"cpi_pct\"])\n    for r in raw:\n        w.writerow([r[\"date\"], r[\"value\"]])",
+  "beats": [
+    {
+      "voice": "There is an official World Bank endpoint that pulls US inflation history without an API key.",
+      "reveal": 2,
+      "badge": "ZERO-KEY API",
+      "output": ""
+    },
+    {
+      "voice": "Target the consumer price index indicator and request clean JSON format.",
+      "reveal": 4,
+      "badge": "INDICATOR QUERY",
+      "output": ""
+    },
+    {
+      "voice": "The second element in the response payload unpacks decades of historical inflation figures.",
+      "reveal": 5,
+      "badge": "PARSE PAYLOAD",
+      "output": ""
+    },
+    {
+      "voice": "Open a CSV writer and stream each year and percentage rate straight into columns.",
+      "reveal": 10,
+      "badge": "WROTE cpi.csv",
+      "output": "saved cpi.csv (50 years)"
+    },
+    {
+      "voice": "The official feed publishes annual benchmarks rather than monthly releases, so you never have to type historical CPI by hand when...",
+      "reveal": 10,
+      "badge": "ANNUAL BENCHMARKS",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Export economic indicator data from the World Bank API to CSV.\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport sys\nimport requests\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\n\nBASE_URL = \"http://api.worldbank.org/v2/country\"\n\n\ndef fetch_indicator(\n    country: str,\n    indicator: str,\n    per_page: int = 60,\n    start_year: int = None,\n    end_year: int = None,\n) -> list:\n    \"\"\"Query the World Bank API for indicator records.\"\"\"\n    url = f\"{BASE_URL}/{country.upper()}/indicator/{indicator}\"\n    params = {\"format\": \"json\", \"per_page\": per_page}\n\n    if start_year and end_year:\n        params[\"date\"] = f\"{start_year}:{end_year}\"\n    elif start_year:\n        params[\"date\"] = f\"{start_year}:2030\"\n\n    logging.info(\"Querying World Bank API for %s (%s)...\", country, indicator)\n    try:\n        response = requests.get(url, params=params, timeout=15)\n        response.raise_for_status()\n    except requests.RequestException as err:\n        logging.error(\"API request failed: %s\", err)\n        return []\n\n    payload = response.json()\n    if not isinstance(payload, list) or len(payload) < 2:\n        logging.error(\"Unexpected API response structure or invalid country code.\")\n        return []\n\n    return payload[1]\n\n\ndef export_to_csv(records: list, output_path: str) -> int:\n    \"\"\"Write indicator records to a target CSV file.\"\"\"\n    rows_written = 0\n    with open(output_path, \"w\", newline=\"\", encoding=\"utf-8\") as csv_file:\n        writer = csv.writer(csv_file)\n        writer.writerow([\"country_id\", \"country\", \"year\", \"value\"])\n\n        for item in records:\n            val = item.get(\"value\")\n            if val is None:\n                continue\n            country_name = item.get(\"country\", {}).get(\"value\", \"\")\n            country_id = item.get(\"countryiso3code\", \"\")\n            year = item.get(\"date\", \"\")\n            writer.writerow([country_id, country_name, year, round(float(val), 4)])\n            rows_written += 1\n\n    return rows_written\n\n\ndef main():\n    parser = argparse.ArgumentParser(\n        description=\"Export World Bank economic indicators (like CPI inflation) to CSV.\"\n    )\n    parser.add_argument(\n        \"--country\",\n        default=\"US\",\n        help=\"Two-letter country code (default: US)\",\n    )\n    parser.add_argument(\n        \"--indicator\",\n        default=\"FP.CPI.TOTL.ZG\",\n        help=\"World Bank indicator ID (default: FP.CPI.TOTL.ZG for CPI inflation)\",\n    )\n    parser.add_argument(\n        \"--start-year\",\n        type=int,\n        default=1980,\n        help=\"Earliest year to retrieve (default: 1980)\",\n    )\n    parser.add_argument(\n        \"--end-year\",\n        type=int,\n        default=2024,\n        help=\"Latest year to retrieve (default: 2024)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        default=\"cpi_history.csv\",\n        help=\"Destination CSV path (default: cpi_history.csv)\",\n    )\n\n    args = parser.parse_args()\n    records = fetch_indicator(\n        country=args.country,\n        indicator=args.indicator,\n        per_page=100,\n        start_year=args.start_year,\n        end_year=args.end_year,\n    )\n\n    if not records:\n        logging.error(\"No data returned. Check country code or connection.\")\n        sys.exit(1)\n\n    count = export_to_csv(records, args.output)\n    logging.info(\"Saved %d indicator rows to %s\", count, args.output)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed.\n2. Install the required requests library:\n   pip install requests\n\nHOW IT WORKS\ntool.py queries the official, open World Bank v2 API. The script requests the selected macro indicator (defaulting to annual Consumer Price Index inflation: FP.CPI.TOTL.ZG) for a given two-letter ISO country code. It extracts verified year-over-year figures, filters out unpopulated years, and saves the cleaned history into a standardized CSV file.\n\nADAPTING IT\nRun tool.py with custom arguments to query different countries, date windows, or economic indicators:\n- Query UK inflation: python tool.py --country GB --output uk_cpi.csv\n- Pull annual GDP growth (NY.GDP.MKTP.KD.ZG): python tool.py --country US --indicator NY.GDP.MKTP.KD.ZG --output gdp_growth.csv\n- Narrow years: python tool.py --country US --start-year 2000 --end-year 2023\n\nLIMITATIONS\nWorld Bank economic figures are official annual benchmarks compiled retrospectively from national statistical bureaus. They do not provide real-time monthly or weekly CPI prints. Missing historical reporting years are skipped automatically.\n\nSUPPORT\nProvided as-is without warranty. Refer to the World Bank Open Data documentation (data.worldbank.org) for a complete catalog of indicator codes.\n",
+  "product_name": "World Bank Macro Economic Data Exporter",
+  "product_blurb": "Export official World Bank inflation, GDP, and economic indicators directly to CSV using Python without requiring API keys. Includes configurable country filters, date windows, and automated payload parsing.",
+  "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet"
+}

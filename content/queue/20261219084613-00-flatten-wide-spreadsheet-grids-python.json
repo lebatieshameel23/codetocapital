@@ -1,0 +1,52 @@
+{
+  "slug": "flatten-wide-spreadsheet-grids-python",
+  "title": "Flatten Wide Spreadsheet Grids into CSV with Python",
+  "hook_text": "Unpivot wide spreadsheets fast",
+  "description": "Turn wide weekly timesheets and schedules into clean database-ready CSV rows with ten lines of Python. Learn how to automate unpivoting spreadsheets so you never copy-paste columns by hand again.",
+  "tags": [
+    "python",
+    "pandas",
+    "spreadsheets",
+    "csv",
+    "office automation",
+    "timesheets"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"schedule.csv\")\nflat = df.melt(\n    id_vars=[\"staff\"],\n    var_name=\"day\",\n    value_name=\"hours\",\n).dropna()\nflat.to_csv(\"shifts.csv\", index=False)\nprint(f\"Saved {len(flat)} rows to CSV\")",
+  "beats": [
+    {
+      "voice": "This task eats an hour every Friday if your team logs schedules in a wide grid.",
+      "reveal": 3,
+      "badge": "The Friday Grid",
+      "output": ""
+    },
+    {
+      "voice": "Instead of copying each day into columns by hand, load the sheet into pandas.",
+      "reveal": 3,
+      "badge": "Read Sheet",
+      "output": ""
+    },
+    {
+      "voice": "Run melt to unpivot Monday through Sunday into a clean staff, day, and hours table.",
+      "reveal": 8,
+      "badge": "Unpivot Table",
+      "output": ""
+    },
+    {
+      "voice": "Drop the empty days, then write out the clean database-ready file instantly.",
+      "reveal": 10,
+      "badge": "Export Shifts",
+      "output": "Saved 28 rows to CSV"
+    },
+    {
+      "voice": "Just note that column headers must match exactly, because your payroll tool expects clean vertical rows.",
+      "reveal": 10,
+      "badge": "Header Match Rule",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Unpivot wide grid spreadsheets into normalized vertical CSV rows.\n\"\"\"\n\nimport argparse\nimport logging\nfrom pathlib import Path\nimport sys\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\nlogger = logging.getLogger(__name__)\n\n\ndef unpivot_sheet(\n    input_path: Path,\n    output_path: Path,\n    id_columns: list[str],\n    variable_name: str,\n    value_name: str,\n    drop_zeros: bool = False,\n    dry_run: bool = False,\n) -> int:\n    if not input_path.exists():\n        logger.error(\"Input file not found: %s\", input_path)\n        return 1\n\n    try:\n        df = pd.read_csv(input_path)\n    except Exception as exc:\n        logger.error(\"Failed reading %s: %s\", input_path, exc)\n        return 1\n\n    missing_ids = [col for col in id_columns if col not in df.columns]\n    if missing_ids:\n        logger.error(\"Missing required ID columns: %s\", \", \".join(missing_ids))\n        return 1\n\n    # Melt wide columns into standardized rows\n    melted = df.melt(\n        id_vars=id_columns,\n        var_name=variable_name,\n        value_name=value_name,\n    ).dropna(subset=[value_name])\n\n    if drop_zeros:\n        # Attempt numeric cast to strip 0 or 0.0 values\n        numeric_mask = pd.to_numeric(melted[value_name], errors=\"coerce\")\n        melted = melted[numeric_mask != 0]\n\n    total_rows = len(melted)\n    logger.info(\"Generated %d normalized records from %d source rows\", total_rows, len(df))\n\n    if dry_run:\n        logger.info(\"[DRY RUN] Would write results to %s\", output_path)\n        return 0\n\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        melted.to_csv(output_path, index=False)\n        logger.info(\"Successfully saved %s\", output_path)\n        return 0\n    except Exception as exc:\n        logger.error(\"Failed writing %s: %s\", output_path, exc)\n        return 1\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Unpivot wide matrix CSVs (schedules, timesheets, inventory) into flat records.\"\n    )\n    parser.add_argument(\n        \"--input\", \"-i\",\n        type=Path,\n        default=Path(\"schedule.csv\"),\n        help=\"Path to source wide CSV file (default: schedule.csv)\",\n    )\n    parser.add_argument(\n        \"--output\", \"-o\",\n        type=Path,\n        default=Path(\"shifts_flat.csv\"),\n        help=\"Path to output flat CSV file (default: shifts_flat.csv)\",\n    )\n    parser.add_argument(\n        \"--id-cols\",\n        nargs=\"+\",\n        default=[\"staff\"],\n        help=\"One or more column names to preserve as identifiers (default: staff)\",\n    )\n    parser.add_argument(\n        \"--var-name\",\n        default=\"day\",\n        help=\"Header for unpivoted grid column labels (default: day)\",\n    )\n    parser.add_argument(\n        \"--val-name\",\n        default=\"hours\",\n        help=\"Header for cell values (default: hours)\",\n    )\n    parser.add_argument(\n        \"--drop-zeros\",\n        action=\"store_true\",\n        help=\"Filter out entries where cell value is 0 or empty\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Preview transformation count without saving changes\",\n    )\n\n    args = parser.parse_args()\n    status = unpivot_sheet(\n        input_path=args.input,\n        output_path=args.output,\n        id_columns=args.id_cols,\n        variable_name=args.var_name,\n        value_name=args.val_name,\n        drop_zeros=args.drop_zeros,\n        dry_run=args.dry_run,\n    )\n    sys.exit(status)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.10 or higher is installed.\n2. Install pandas:\n   pip install pandas\n3. Place tool.py in your project directory.\n\nHOW IT WORKS\nMany operational teams store schedules, monthly budgets, or product stock in cross-tab matrices (e.g. employee names down column A, and Monday through Sunday across the top). Database tools, BI software, and payroll systems require tabular data (one shift per row).\ntool.py runs an unpivot (melt) operation across the wide columns, validates that required identifier columns exist, optionally drops zero/empty shifts, and writes a normalized CSV ready for upload.\n\nRun with defaults:\npython tool.py --input schedule.csv --output shifts_flat.csv\n\nRun with multiple ID columns and drop zero hours:\npython tool.py -i schedule.csv -o shifts_flat.csv --id-cols staff role --drop-zeros\n\nADAPTING IT\n- Custom Column Names: Use --var-name and --val-name to rename output headers (e.g. --var-name \"date\" --val-name \"amount\" for monthly budgets).\n- Multiple Identifier Columns: If your input has both \"employee_id\" and \"employee_name\", pass them together: --id-cols employee_id employee_name.\n- Previewing transformations: Add --dry-run to audit record counts without writing to disk.\n\nLIMITATIONS\n- Assumes all columns not listed in --id-cols are wide columns to melt. Exclude unwanted metadata columns beforehand.\n- Input must be standard CSV with a single header row.\n\nSUPPORT\nProvided as-is without warranty. Modify freely for internal business workflows.\n",
+  "product_name": "Spreadsheet Unpivot & Grid Normalizer Kit",
+  "product_blurb": "Converts wide multi-column schedules and weekly grids into standardized tabular CSV files ready for payroll or databases. Includes custom identifier column mapping, zero-value filters, and a safe dry-run mode.",
+  "pillar": "Automate a boring spreadsheet or CSV task with Python"
+}
