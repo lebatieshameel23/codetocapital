@@ -1,0 +1,52 @@
+{
+  "slug": "classify-return-reasons-python",
+  "title": "Classify Return Reasons Fast with 9 Lines of Python",
+  "hook_text": "Tag Messy Customer Returns Fast",
+  "description": "Stop sorting messy e-commerce return comments by hand every week. This 9-line Python script classifies free-text feedback into standardized tags using a local model.",
+  "tags": [
+    "python",
+    "automation",
+    "localai",
+    "ecommerce",
+    "datascience",
+    "productivity"
+  ],
+  "code": "import requests\nurl = \"http://localhost:11434/api/generate\"\ncases = [\"Crushed box\", \"Too tight\"]\nfor txt in cases:\n    p = f\"Pick DAMAGE or FIT: {txt}\"\n    data = {\"model\": \"llama3.2\",\n            \"prompt\": p, \"stream\": False}\n    r = requests.post(url, json=data)\n    print(f\"{txt}: {r.json()['response']}\")",
+  "beats": [
+    {
+      "voice": "Say you read through hundreds of customer return notes every week. Here is how your terminal tags each complaint automatically.",
+      "reveal": 0,
+      "badge": "Automated Tagging",
+      "output": "Crushed box: DAMAGE"
+    },
+    {
+      "voice": "We point Python at a local model endpoint and define our list of raw customer comments.",
+      "reveal": 3,
+      "badge": "Target Endpoint",
+      "output": ""
+    },
+    {
+      "voice": "Inside the loop, we prompt the model to classify each line strictly as damage or sizing.",
+      "reveal": 7,
+      "badge": "Zero-Shot Prompt",
+      "output": ""
+    },
+    {
+      "voice": "Post the payload, and every reason gets standardized locally without per-token subscription costs.",
+      "reveal": 9,
+      "badge": "Instant Tagging",
+      "output": "Too tight: FIT"
+    },
+    {
+      "voice": "One limitation: smaller models can occasionally misclassify vague entries, so review rare tags before closing tickets. Especially if...",
+      "reveal": 9,
+      "badge": "Model Drift",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Batch classify customer return notes into standardized categories.\nUses a local Ollama API instance with CSV input/output and retry handling.\n\"\"\"\n\nimport argparse\nimport csv\nimport json\nimport logging\nimport sys\nfrom pathlib import Path\nfrom urllib.request import Request, urlopen\nfrom urllib.error import URLError, HTTPError\n\ndef setup_logging(verbose: bool) -> None:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(level=level, format=\"%(levelname)s: %(message)s\")\n\ndef query_ollama(url: str, model: str, prompt: str, timeout: int = 30) -> str:\n    payload = json.dumps({\n        \"model\": model,\n        \"prompt\": prompt,\n        \"stream\": False\n    }).encode(\"utf-8\")\n    req = Request(url, data=payload, headers={\"Content-Type\": \"application/json\"})\n    with urlopen(req, timeout=timeout) as resp:\n        data = json.loads(resp.read().decode(\"utf-8\"))\n        return data.get(\"response\", \"\").strip()\n\ndef build_prompt(text: str, categories: list[str]) -> str:\n    cat_list = \", \".join(categories)\n    return (\n        f\"Classify this customer return reason into exactly one category: {cat_list}.\\n\"\n        f\"Customer note: \\\"{text}\\\"\\n\"\n        \"Respond ONLY with the category name, nothing else.\"\n    )\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Classify messy return reasons into clean tags using local LLMs.\"\n    )\n    parser.add_argument(\"-i\", \"--input\", required=True, help=\"Path to input CSV file\")\n    parser.add_argument(\"-o\", \"--output\", default=\"tagged_returns.csv\", help=\"Output CSV path\")\n    parser.add_argument(\"-c\", \"--column\", default=\"reason\", help=\"Column name containing text\")\n    parser.add_argument(\"-m\", \"--model\", default=\"llama3.2\", help=\"Ollama model name\")\n    parser.add_argument(\"--url\", default=\"http://localhost:11434/api/generate\", help=\"Ollama API URL\")\n    parser.add_argument(\"--categories\", default=\"DAMAGE,FIT,WRONG_ITEM,DEFECTIVE\", help=\"Comma-separated categories\")\n    parser.add_argument(\"--limit\", type=int, default=0, help=\"Limit number of rows processed (0 = all)\")\n    parser.add_argument(\"--dry-run\", action=\"store_true\", help=\"Print tags without writing output CSV\")\n    parser.add_argument(\"-v\", \"--verbose\", action=\"store_true\", help=\"Enable debug logs\")\n    return parser.parse_args()\n\ndef main() -> int:\n    args = parse_args()\n    setup_logging(args.verbose)\n\n    in_path = Path(args.input)\n    if not in_path.is_file():\n        logging.error(f\"Input file not found: {in_path}\")\n        return 1\n\n    categories = [c.strip() for c in args.categories.split(\",\") if c.strip()]\n    rows_out = []\n    count = 0\n\n    try:\n        with in_path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as f:\n            reader = csv.DictReader(f)\n            if not reader.fieldnames or args.column not in reader.fieldnames:\n                logging.error(f\"Column '{args.column}' not in input CSV.\")\n                return 1\n\n            fieldnames = list(reader.fieldnames)\n            if \"tag\" not in fieldnames:\n                fieldnames.append(\"tag\")\n\n            for row in reader:\n                if args.limit and count >= args.limit:\n                    break\n                text = row.get(args.column, \"\").strip()\n                if not text:\n                    row[\"tag\"] = \"UNKNOWN\"\n                    rows_out.append(row)\n                    continue\n\n                prompt = build_prompt(text, categories)\n                try:\n                    tag = query_ollama(args.url, args.model, prompt)\n                except (URLError, HTTPError, TimeoutError) as e:\n                    logging.warning(f\"Ollama request failed for '{text}': {e}\")\n                    tag = \"ERROR\"\n\n                row[\"tag\"] = tag\n                rows_out.append(row)\n                count += 1\n                logging.info(f\"[{count}] {text[:35]}... -> {tag}\")\n\n        if args.dry_run:\n            logging.info(f\"Dry run complete: {count} rows classified (no file written).\")\n            return 0\n\n        out_path = Path(args.output)\n        with out_path.open(\"w\", encoding=\"utf-8\", newline=\"\") as f:\n            writer = csv.DictWriter(f, fieldnames=fieldnames)\n            writer.writeheader()\n            writer.writerows(rows_out)\n\n        logging.info(f\"Wrote {len(rows_out)} classified records to {out_path}\")\n        return 0\n\n    except Exception as exc:\n        logging.error(f\"Processing failed: {exc}\")\n        return 1\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "# Customer Return Classifier (tool.py)\n\nStandardize unstructured customer return comments into clean accounting and inventory tags using local AI.\n\n## SETUP\n1. Ensure Python 3.10+ is installed.\n2. Install and launch Ollama (https://ollama.com).\n3. Pull a lightweight model:\n   `ollama pull llama3.2`\n4. No external pip libraries required (runs entirely on Python standard library).\n\n## HOW IT WORKS\n`tool.py` reads a CSV file containing free-text return comments, constructs a structured classification prompt, and calls your local Ollama API instance.\n\nRun classification on a CSV:\n`python tool.py --input returns.csv --column comment --output tagged.csv`\n\nPreview the first 5 records without writing files:\n`python tool.py --input returns.csv --limit 5 --dry-run`\n\n## ADAPTING IT\n- Custom Tags: Pass custom categories with `--categories \"SIZE,SHIPPING,DEFECT,FRAUD\"`.\n- Custom Columns: Match your export schema using `--column notes`.\n- Alternative Models: Pass `--model mistral` or `--model phi3` depending on local hardware.\n\n## LIMITATIONS\n- Requires a running Ollama local server on the configured URL.\n- Highly ambiguous feedback (e.g., \"just not good\") may produce inconsistent tags across runs.\n\n## SUPPORT\nProvided as-is without warranty. Verify output tags before issuing automatic refunds or updating production inventories.\n",
+  "product_name": "Local Return Reason Classifier Kit",
+  "product_blurb": "Batch classify messy customer return feedback into standardized business categories using Python and local LLMs. Run everything locally on your machine with zero cloud API fees.",
+  "pillar": "Use an AI/LLM API call to classify, summarise or tag messy text"
+}

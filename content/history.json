@@ -77,7 +77,9 @@
     "2026-12-19T12:00:00+02:00": "ItCFzAudLwU",
     "2026-12-19T18:00:00+02:00": "2ptn0-LVmJQ",
     "2026-12-20T12:00:00+02:00": "rtzZemSMmAQ",
-    "2026-12-20T18:00:00+02:00": "62tnAnJb-dM"
+    "2026-12-20T18:00:00+02:00": "62tnAnJb-dM",
+    "2026-12-21T12:00:00+02:00": "kj_VxHrPjMg",
+    "2026-12-21T18:00:00+02:00": "CJDllTMwCZs"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -569,6 +571,20 @@
       "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
       "ep": 70,
       "publishAt": "2026-12-20T16:00:00.000Z"
+    },
+    "kj_VxHrPjMg": {
+      "slug": "flatten-wide-spreadsheet-grids-python",
+      "title": "Flatten Wide Spreadsheet Grids into CSV with Python",
+      "pillar": "Automate a boring spreadsheet or CSV task with Python",
+      "ep": 71,
+      "publishAt": "2026-12-21T10:00:00.000Z"
+    },
+    "CJDllTMwCZs": {
+      "slug": "export-us-inflation-history-to-csv",
+      "title": "Export US Inflation History to CSV with Python",
+      "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet",
+      "ep": 72,
+      "publishAt": "2026-12-21T16:00:00.000Z"
     }
   },
   "replied": []

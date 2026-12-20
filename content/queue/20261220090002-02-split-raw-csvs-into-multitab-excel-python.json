@@ -1,0 +1,52 @@
+{
+  "slug": "split-raw-csvs-into-multitab-excel-python",
+  "title": "Split Raw CSVs into Multi-Tab Excel with Python",
+  "hook_text": "You don't need paid software:",
+  "description": "Convert messy flat CSV data into clean, departmental Excel workbooks automatically using pandas and openpyxl. Stop copy-pasting rows across spreadsheet tabs by hand.",
+  "tags": [
+    "python",
+    "pandas",
+    "openpyxl",
+    "excel automation",
+    "small business",
+    "data cleanup"
+  ],
+  "code": "import pandas as pd\nfrom openpyxl.styles import Font\ndf = pd.read_csv(\"sales.csv\")\nwith pd.ExcelWriter(\"report.xlsx\") as w:\n    for cat, sub in df.groupby(\"Dept\"):\n        sub.to_excel(w, cat, index=False)\n        ws = w.sheets[cat]\n        for c in ws[1]:\n            c.font = Font(bold=True)\nprint(\"Created multi-tab report\")",
+  "beats": [
+    {
+      "voice": "You don't need paid software to split flat CSV data into styled, multi-tab Excel workbooks.",
+      "reveal": 3,
+      "badge": "NO PAID TOOLS NEEDED",
+      "output": ""
+    },
+    {
+      "voice": "Pandas reads your raw export and groups rows by department in seconds.",
+      "reveal": 5,
+      "badge": "AUTO GROUPING",
+      "output": ""
+    },
+    {
+      "voice": "The Excel writer creates a separate tab for each group without manual clicking.",
+      "reveal": 7,
+      "badge": "MULTI-TAB EXPORT",
+      "output": ""
+    },
+    {
+      "voice": "Then openpyxl grabs row one across every tab to style the headers bold.",
+      "reveal": 9,
+      "badge": "HEADER STYLING",
+      "output": "Created multi-tab report"
+    },
+    {
+      "voice": "One real limitation is Excel caps sheet names at thirty-one characters, but",
+      "reveal": 10,
+      "badge": "ONE LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Split flat CSV exports into formatted, multi-tab Excel workbooks.\n\nReads a source CSV file, groups records by a target column, sanitizes tab\nnames to meet Excel requirements, formats header rows, and auto-adjusts\ncolumn widths.\n\"\"\"\n\nimport argparse\nimport logging\nimport re\nimport sys\nfrom pathlib import Path\nimport pandas as pd\nfrom openpyxl.styles import Font, PatternFill, Alignment\nfrom openpyxl.utils import get_column_letter\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\nlogger = logging.getLogger(__name__)\n\n\ndef clean_sheet_name(name: str) -> str:\n    \"\"\"Sanitize a string to conform with Excel sheet naming rules.\"\"\"\n    # Remove invalid characters: : \\ / ? * [ ]\n    cleaned = re.sub(r\"[:\\\\/?*\\[\\]]\", \"_\", str(name)).strip()\n    # Excel caps sheet names at 31 characters\n    cleaned = cleaned[:31]\n    return cleaned if cleaned else \"Unnamed\"\n\n\ndef style_worksheet(ws) -> None:\n    \"\"\"Apply bold headers, fill color, and auto-fit column widths.\"\"\"\n    header_fill = PatternFill(start_color=\"E2E8F0\", end_color=\"E2E8F0\", fill_type=\"solid\")\n    header_font = Font(bold=True, color=\"0F172A\")\n    center_align = Alignment(vertical=\"center\")\n\n    # Style header row\n    for cell in ws[1]:\n        cell.fill = header_fill\n        cell.font = header_font\n        cell.alignment = center_align\n    ws.row_dimensions[1].height = 24\n\n    # Auto-adjust column widths with safety bounds\n    for col in ws.columns:\n        max_len = 0\n        col_letter = get_column_letter(col[0].column)\n        for cell in col:\n            val = \"\" if cell.value is None else str(cell.value)\n            max_len = max(max_len, len(val))\n        ws.column_dimensions[col_letter].width = min(max(max_len + 3, 10), 45)\n\n\ndef build_report(input_csv: Path, output_xlsx: Path, group_by_col: str) -> None:\n    \"\"\"Split raw data into multiple formatted sheets.\"\"\"\n    if not input_csv.is_file():\n        logger.error(\"Input CSV file not found: %s\", input_csv)\n        sys.exit(1)\n\n    try:\n        df = pd.read_csv(input_csv)\n    except Exception as exc:\n        logger.error(\"Failed reading CSV: %s\", exc)\n        sys.exit(1)\n\n    if df.empty:\n        logger.warning(\"Input CSV is empty. No workbook created.\")\n        return\n\n    if group_by_col not in df.columns:\n        logger.error(\n            \"Group column '%s' missing. Available columns: %s\",\n            group_by_col,\n            list(df.columns),\n        )\n        sys.exit(1)\n\n    output_xlsx.parent.mkdir(parents=True, exist_ok=True)\n    used_names = set()\n    tabs_created = 0\n\n    try:\n        with pd.ExcelWriter(output_xlsx, engine=\"openpyxl\") as writer:\n            for raw_val, group_data in df.groupby(group_by_col, dropna=False):\n                base_name = clean_sheet_name(raw_val if pd.notna(raw_val) else \"Missing\")\n                tab_name = base_name\n                counter = 1\n                while tab_name.lower() in used_names:\n                    suffix = f\"_{counter}\"\n                    tab_name = f\"{base_name[:31 - len(suffix)]}{suffix}\"\n                    counter += 1\n\n                used_names.add(tab_name.lower())\n                group_data.to_excel(writer, sheet_name=tab_name, index=False)\n                style_worksheet(writer.sheets[tab_name])\n                tabs_created += 1\n    except Exception as exc:\n        logger.error(\"Failed generating Excel file: %s\", exc)\n        sys.exit(1)\n\n    logger.info(\n        \"Wrote %d tabs and %d total rows to '%s'\",\n        tabs_created,\n        len(df),\n        output_xlsx,\n    )\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Split flat CSV data into clean multi-tab Excel workbooks.\"\n    )\n    parser.add_argument(\"input\", type=Path, help=\"Path to source CSV file\")\n    parser.add_argument(\"output\", type=Path, help=\"Destination path for .xlsx report\")\n    parser.add_argument(\n        \"--group-by\",\n        \"-g\",\n        default=\"Department\",\n        help=\"Column name to split tabs by (default: 'Department')\",\n    )\n    args = parser.parse_args()\n    build_report(args.input, args.output, args.group_by)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Install Python 3.9 or newer.\n2. Install the required dependencies:\n   pip install pandas openpyxl\n3. Run the script from your terminal:\n   python tool.py sales.csv report.xlsx --group-by Region\n\nHOW IT WORKS\n`tool.py` reads a source CSV table and groups all records by the specified column name.\nFor each distinct value, it creates a dedicated tab inside the destination workbook.\nIt automatically cleans tab names according to Excel's strict rules (removing characters like : / \\ ? * [ ] and shortening to 31 characters).\nEach sheet receives formatted headers with slate background fills, bold text, and automated column width padding.\n\nADAPTING IT\n- To split by department instead of region, pass `--group-by Department`.\n- To customize header colors, adjust `PatternFill(start_color=\"E2E8F0\")` inside `style_worksheet()`.\n- To add a summary tab before the grouped sheets, compute top-line totals with pandas and export them to a tab named \"Summary\" before the groupby loop.\n\nLIMITATIONS\n- Excel imposes a hard limit of 31 characters per sheet name. Long group values are automatically truncated.\n- Memory usage scales with the size of your CSV; extremely large datasets (hundreds of megabytes) should be processed with database queries rather than in-memory pandas dataframes.\n\nSUPPORT\nProvided as-is without warranty. Community support available via CodeToCapital discussion channels.\n",
+  "product_name": "Multi-Tab Excel Report Generator",
+  "product_blurb": "Automate splitting flat data exports into professional, multi-tab Excel spreadsheets grouped by category. Includes header styling, automated column fitting, and tab name collision safeguards.",
+  "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl"
+}

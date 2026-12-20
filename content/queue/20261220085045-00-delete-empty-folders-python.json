@@ -1,0 +1,52 @@
+{
+  "slug": "delete-empty-folders-python",
+  "title": "Purge Empty Nested Folders with Python",
+  "hook_text": "Delete all empty folders in seconds",
+  "description": "Clean out clutter by deleting hundreds of empty nested directories with a bottom-up Python scan. Includes a safe dry-run mode and filters for hidden system files.",
+  "tags": [
+    "python",
+    "automation",
+    "filemanagement",
+    "productivity",
+    "programming",
+    "scripting"
+  ],
+  "code": "import os\n\nfor r, dirs, _ in os.walk(\"data\", False):\n    for d in dirs:\n        path = os.path.join(r, d)\n        if not os.listdir(path):\n            os.rmdir(path)\n            print(f\"Removed: {d}\")",
+  "beats": [
+    {
+      "voice": "Most people clear empty nested folders by clicking through them one by one. But Python has a bottom-up walk that wipes them all in seconds.",
+      "reveal": 2,
+      "badge": "EMPTY FOLDERS",
+      "output": ""
+    },
+    {
+      "voice": "Passing false into os dot walk starts at the deepest subfolders first.",
+      "reveal": 4,
+      "badge": "BOTTOM-UP WALK",
+      "output": ""
+    },
+    {
+      "voice": "Check each folder with listdir. If nothing is inside, rmdir safely removes it.",
+      "reveal": 6,
+      "badge": "SAFE RMDIR",
+      "output": ""
+    },
+    {
+      "voice": "Because it works bottom-up, newly emptied parent folders get cleared on the very next pass.",
+      "reveal": 8,
+      "badge": "CLEAN TREE",
+      "output": "Removed: temp_docs"
+    },
+    {
+      "voice": "One catch: hidden OS files like DS Store keep folders alive unless you filter them first, which is why...",
+      "reveal": 8,
+      "badge": "WATCH HIDDEN FILES",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Recursively remove empty folders with dry-run protection.\n\"\"\"\n\nimport argparse\nimport logging\nimport os\nfrom pathlib import Path\nfrom typing import List, Set\n\nIGNORE_FILES: Set[str] = {\".ds_store\", \"thumbs.db\", \"desktop.ini\"}\n\n\ndef is_effectively_empty(path: Path, ignore_hidden: bool = False) -> bool:\n    \"\"\"Return True if directory contains no files (or only ignored OS artifacts).\"\"\"\n    try:\n        entries = list(path.iterdir())\n    except (PermissionError, OSError) as err:\n        logging.warning(\"Access denied for %s: %s\", path, err)\n        return False\n\n    if not entries:\n        return True\n\n    if ignore_hidden:\n        for item in entries:\n            if item.is_file() and item.name.lower() in IGNORE_FILES:\n                continue\n            return False\n        return True\n\n    return False\n\n\ndef purge_empty_dirs(target: Path, dry_run: bool, ignore_hidden: bool) -> List[Path]:\n    \"\"\"Traverse bottom-up and remove empty directories.\"\"\"\n    removed: List[Path] = []\n    if not target.exists() or not target.is_dir():\n        logging.error(\"Target directory not found: %s\", target)\n        return removed\n\n    for root, dirs, _ in os.walk(str(target), topdown=False):\n        for d in dirs:\n            dir_path = Path(root) / d\n            if is_effectively_empty(dir_path, ignore_hidden=ignore_hidden):\n                if dry_run:\n                    logging.info(\"[DRY RUN] Would remove: %s\", dir_path)\n                    removed.append(dir_path)\n                else:\n                    try:\n                        if ignore_hidden:\n                            for artifact in dir_path.iterdir():\n                                if artifact.name.lower() in IGNORE_FILES:\n                                    artifact.unlink()\n                        dir_path.rmdir()\n                        logging.info(\"Removed: %s\", dir_path)\n                        removed.append(dir_path)\n                    except OSError as err:\n                        logging.warning(\"Could not remove %s: %s\", dir_path, err)\n\n    return removed\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"tool.py: Safely prune empty nested directory trees.\"\n    )\n    parser.add_argument(\n        \"target\",\n        type=str,\n        help=\"Path to the root directory to clean up.\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        default=False,\n        help=\"Simulate actions without deleting anything.\",\n    )\n    parser.add_argument(\n        \"--ignore-hidden\",\n        action=\"store_true\",\n        default=False,\n        help=\"Treat folders containing only .DS_Store or Thumbs.db as empty.\",\n    )\n    parser.add_argument(\n        \"-v\",\n        \"--verbose\",\n        action=\"store_true\",\n        help=\"Enable verbose debug output.\",\n    )\n\n    args = parser.parse_args()\n\n    level = logging.DEBUG if args.verbose else logging.INFO\n    logging.basicConfig(format=\"%(levelname)s: %(message)s\", level=level)\n\n    target_path = Path(args.target).resolve()\n    logging.info(\"Scanning: %s\", target_path)\n    if args.dry_run:\n        logging.info(\"Mode: DRY RUN (no files or directories will be deleted)\")\n\n    results = purge_empty_dirs(\n        target=target_path,\n        dry_run=args.dry_run,\n        ignore_hidden=args.ignore_hidden,\n    )\n\n    summary = \"Would remove\" if args.dry_run else \"Removed\"\n    logging.info(\"Finished. %s %d empty folder(s).\", summary, len(results))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n- Requires Python 3.8 or higher.\n- Uses standard library modules only; no external package installations are needed.\n- Run from your terminal: python tool.py --help\n\nHOW IT WORKS\n- tool.py traverses the provided target directory bottom-up using os.walk(topdown=False).\n- By evaluating leaf folders first, parent directories that only contain empty subfolders get identified and pruned in the same single execution.\n- By default, standard rmdir only removes directories that are completely empty.\n- If --ignore-hidden is specified, files like .DS_Store and Thumbs.db are purged so orphan folders do not linger.\n\nADAPTING IT\n- Safe verification: always run with --dry-run first to preview changes before deleting.\n- Custom ignore list: edit IGNORE_FILES inside tool.py to ignore other application temp files (e.g., .tmp or ~$ doc locks).\n- Batch targets: wrap tool.py in a simple bash or PowerShell script to maintain multiple project drives regularly.\n\nLIMITATIONS\n- Locked files: directories holding files currently locked by open system handles will fail rmdir and emit a warning.\n- File permissions: the running user account must have write and delete permissions on the target folder tree.\n- Permanent deletion: deleted directories bypass the trash or recycle bin.\n\nSUPPORT\n- Software provided as-is without warranty. Test with --dry-run before executing in production.\n",
+  "product_name": "Empty Folder Pruner CLI",
+  "product_blurb": "Quickly prune hundreds of ghost subdirectories left behind by old projects and file migrations. Features bottom-up recursion, hidden OS file filtering, and a safe dry-run simulator.",
+  "pillar": "Rename, sort or clean up hundreds of files in one command"
+}
