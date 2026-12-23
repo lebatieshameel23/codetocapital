@@ -83,7 +83,8 @@
     "2026-12-22T12:00:00+02:00": "c0F9-9_FD7o",
     "2026-12-22T18:00:00+02:00": "0Hs3k7NohT8",
     "2026-12-23T12:00:00+02:00": "MG2UG3iXU9M",
-    "2026-12-23T18:00:00+02:00": "OjFrP0mjIa8"
+    "2026-12-23T18:00:00+02:00": "OjFrP0mjIa8",
+    "2026-12-24T12:00:00+02:00": "ozkY0W5Uu1g"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -617,6 +618,13 @@
       "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
       "ep": 76,
       "publishAt": "2026-12-23T16:00:00.000Z"
+    },
+    "ozkY0W5Uu1g": {
+      "slug": "fix-blank-spreadsheet-cells-python",
+      "title": "Fix Blank Exported Spreadsheet Cells with Python",
+      "pillar": "Automate a boring spreadsheet or CSV task with Python",
+      "ep": 77,
+      "publishAt": "2026-12-24T10:00:00.000Z"
     }
   },
   "replied": []

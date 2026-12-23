@@ -1,0 +1,52 @@
+{
+  "slug": "fix-blank-spreadsheet-cells-python",
+  "title": "Fix Blank Exported Spreadsheet Cells with Python",
+  "hook_text": "Most people do this in Excel by hand",
+  "description": "Stop manually unmerging and copying down blank rows from accounting exports. This ten-line Python script forward-fills missing labels and drops empty spacers automatically.",
+  "tags": [
+    "python",
+    "pandas",
+    "excel",
+    "csv",
+    "data cleaning",
+    "automation"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"raw_export.csv\")\ndf[\"account\"] = df[\"account\"].ffill()\ndf = df.dropna(subset=[\"amount\"])\ndf.to_csv(\"clean_export.csv\", index=False)\nprint(f\"Saved {len(df)} clean rows\")",
+  "beats": [
+    {
+      "voice": "Most people do this by hand in Excel every week. When software exports merged headers with blank rows underneath, filtering completely breaks.",
+      "reveal": 3,
+      "badge": "EXPORT GLITCH",
+      "output": ""
+    },
+    {
+      "voice": "Instead of dragging cells down manually, Python forward-fills every missing account name instantly with f-fill.",
+      "reveal": 4,
+      "badge": "FORWARD FILL",
+      "output": ""
+    },
+    {
+      "voice": "Then we drop empty summary spacers so your raw data becomes a proper flat table.",
+      "reveal": 5,
+      "badge": "DROP SPACERS",
+      "output": ""
+    },
+    {
+      "voice": "Export to CSV and your messy records are completely fixed and ready for pivot tables.",
+      "reveal": 7,
+      "badge": "CLEAN CSV SAVED",
+      "output": "Saved 48 clean rows"
+    },
+    {
+      "voice": "Just make sure the very first row is populated to start the cascade, because...",
+      "reveal": 7,
+      "badge": "FIRST ROW CHECK",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Clean and forward-fill spreadsheet exports with merged or blank categories.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\n\ndef setup_logging(verbose: bool) -> None:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(\n        level=level,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%H:%M:%S\",\n    )\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Forward-fill blank cells in messy tabular exports.\"\n    )\n    parser.add_argument(\n        \"--input\", \"-i\",\n        type=Path,\n        required=True,\n        help=\"Path to the input raw CSV file\",\n    )\n    parser.add_argument(\n        \"--output\", \"-o\",\n        type=Path,\n        default=Path(\"cleaned_output.csv\"),\n        help=\"Destination path for the clean CSV (default: cleaned_output.csv)\",\n    )\n    parser.add_argument(\n        \"--fill-cols\", \"-f\",\n        nargs=\"+\",\n        required=True,\n        help=\"One or more column names to forward-fill (e.g. account department)\",\n    )\n    parser.add_argument(\n        \"--require-cols\", \"-r\",\n        nargs=\"*\",\n        default=[],\n        help=\"Columns that must have valid non-empty values (drops spacer rows)\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Inspect and display changes without writing output file\",\n    )\n    parser.add_argument(\n        \"--verbose\", \"-v\",\n        action=\"store_true\",\n        help=\"Show detailed debug information\",\n    )\n    return parser.parse_args()\n\n\ndef clean_export(\n    input_path: Path,\n    output_path: Path,\n    fill_cols: list[str],\n    require_cols: list[str],\n    dry_run: bool,\n) -> int:\n    if not input_path.exists():\n        logging.error(f\"Input file not found: {input_path}\")\n        return 1\n\n    try:\n        df = pd.read_csv(input_path)\n    except Exception as exc:\n        logging.error(f\"Failed to read input CSV: {exc}\")\n        return 1\n\n    initial_count = len(df)\n    logging.info(f\"Loaded {initial_count} rows from {input_path}\")\n\n    # Validate columns exist\n    missing_fill = [c for c in fill_cols if c not in df.columns]\n    if missing_fill:\n        logging.error(f\"Specified fill columns not in CSV: {missing_fill}\")\n        return 1\n\n    missing_req = [c for c in require_cols if c not in df.columns]\n    if missing_req:\n        logging.error(f\"Specified required columns not in CSV: {missing_req}\")\n        return 1\n\n    # Forward-fill target columns\n    for col in fill_cols:\n        before_nulls = int(df[col].isna().sum())\n        df[col] = df[col].ffill()\n        after_nulls = int(df[col].isna().sum())\n        logging.info(f\"Column '{col}': filled {before_nulls - after_nulls} blank cells\")\n\n    # Drop spacers where required data is missing\n    if require_cols:\n        df = df.dropna(subset=require_cols)\n        dropped = initial_count - len(df)\n        logging.info(f\"Dropped {dropped} spacer rows lacking values in {require_cols}\")\n\n    if dry_run:\n        logging.info(\"DRY-RUN enabled: No file was written.\")\n        print(\"\\n--- First 5 Cleaned Rows ---\")\n        print(df.head())\n        return 0\n\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        df.to_csv(output_path, index=False)\n        logging.info(f\"Successfully wrote {len(df)} cleaned rows to {output_path}\")\n        return 0\n    except Exception as exc:\n        logging.error(f\"Failed to write output CSV: {exc}\")\n        return 1\n\n\ndef main() -> None:\n    args = parse_args()\n    setup_logging(args.verbose)\n    exit_code = clean_export(\n        input_path=args.input,\n        output_path=args.output,\n        fill_cols=args.fill_cols,\n        require_cols=args.require_cols,\n        dry_run=args.dry_run,\n    )\n    sys.exit(exit_code)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.10 or higher is installed.\n2. Install required dependencies:\n   pip install pandas\n\nHOW IT WORKS\nMany financial systems, ERPs, and legacy databases export reports that format categories\nlike visual tables, leaving lower rows blank under merged headers. This makes standard\nfiltering, grouping, and pivot tables impossible without tedious manual editing.\n\ntool.py loads the raw CSV, performs a top-down forward fill (ffill) across your chosen\ncategory columns, drops empty spacer or subtotal lines based on required value columns,\nand exports a clean, fully-tabular CSV.\n\nUsage:\npython tool.py --input raw_export.csv --fill-cols account department --require-cols amount date --output clean.csv\n\nTo preview changes without saving to disk:\npython tool.py --input raw_export.csv --fill-cols account --dry-run\n\nADAPTING IT\n- To handle Excel files directly instead of CSVs, replace `pd.read_csv()` with `pd.read_excel()`\n  and install `openpyxl`.\n- To clean multiple CSVs in a folder, call `tool.py` in a bash loop or import `clean_export`\n  into a batch workflow script.\n- You can strip whitespace before filling by adding `df[col] = df[col].astype(str).str.strip()`.\n\nLIMITATIONS\n- Forward-filling assumes the first row of each group contains a valid entry. If the very first row\n  in the export is blank, it will remain NaN.\n- Subtotal rows with hardcoded summaries might get carried forward unless explicitly dropped with `--require-cols`.\n\nSUPPORT\nDistributed under the MIT License without warranty of any kind. Verify your data before deleting source exports.\n",
+  "product_name": "Spreadsheet Export Auto-Fill Kit",
+  "product_blurb": "A reliable Python CLI tool to normalize messy spreadsheet exports with merged headers and blank rows. Automatically forward-fills category columns and strips empty spacers for instant analysis.",
+  "pillar": "Automate a boring spreadsheet or CSV task with Python"
+}
