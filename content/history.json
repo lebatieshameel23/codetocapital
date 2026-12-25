@@ -84,7 +84,9 @@
     "2026-12-22T18:00:00+02:00": "0Hs3k7NohT8",
     "2026-12-23T12:00:00+02:00": "MG2UG3iXU9M",
     "2026-12-23T18:00:00+02:00": "OjFrP0mjIa8",
-    "2026-12-24T12:00:00+02:00": "ozkY0W5Uu1g"
+    "2026-12-24T12:00:00+02:00": "ozkY0W5Uu1g",
+    "2026-12-26T12:00:00+02:00": "PNGL_lSBE-8",
+    "2026-12-26T18:00:00+02:00": "Z_OOzt6u_9g"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -625,6 +627,20 @@
       "pillar": "Automate a boring spreadsheet or CSV task with Python",
       "ep": 77,
       "publishAt": "2026-12-24T10:00:00.000Z"
+    },
+    "PNGL_lSBE-8": {
+      "slug": "catch-unbilled-client-hours-csv-python",
+      "title": "Catch Unbilled Client Hours Across CSVs with Python",
+      "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)",
+      "ep": 78,
+      "publishAt": "2026-12-26T10:00:00.000Z"
+    },
+    "Z_OOzt6u_9g": {
+      "slug": "auto-merge-weekly-sales-csvs",
+      "title": "Automate Weekly Excel Report Merges with Python",
+      "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)",
+      "ep": 79,
+      "publishAt": "2026-12-26T16:00:00.000Z"
     }
   },
   "replied": []

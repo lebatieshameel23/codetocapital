@@ -1,0 +1,52 @@
+{
+  "slug": "catch-unbilled-client-hours-csv-python",
+  "title": "Catch Unbilled Client Hours Across CSVs with Python",
+  "hook_text": "Stop paying $200/mo to audit hours",
+  "description": "Cross-reference logged timesheet hours against invoiced client hours using Python and pandas. Catch billing leaks and unbilled contractor time in seconds without manual spreadsheet lookups.",
+  "tags": [
+    "python",
+    "pandas",
+    "automation",
+    "smallbusiness",
+    "accounting",
+    "timesheets"
+  ],
+  "code": "import pandas as pd\n\nlog = pd.read_csv(\"hours.csv\")\ninv = pd.read_csv(\"billed.csv\")\ndf = pd.merge(log, inv, on=\"project\")\ndf[\"leak\"] = df[\"logged\"] - df[\"billed\"]\nlost = df[df[\"leak\"] > 0]\nlost.to_csv(\"unbilled.csv\", index=False)\nprint(f\"Found {len(lost)} leaks\")",
+  "beats": [
+    {
+      "voice": "Say you pay someone twenty-five dollars an hour, two hours a week, to check hours against invoices. That is two hundred dollars a month.",
+      "reveal": 2,
+      "badge": "$200/mo manual audit",
+      "output": ""
+    },
+    {
+      "voice": "Load timesheets and billing files straight into pandas with three lines.",
+      "reveal": 4,
+      "badge": "load spreadsheets",
+      "output": ""
+    },
+    {
+      "voice": "Merge both sheets on project ID and subtract billed hours from logged hours.",
+      "reveal": 6,
+      "badge": "calculate gaps",
+      "output": ""
+    },
+    {
+      "voice": "Filter for positive gaps and export the leak list directly to CSV.",
+      "reveal": 8,
+      "badge": "export leaks",
+      "output": "Found 14 leaks"
+    },
+    {
+      "voice": "It flags every missed hour instantly. Just make sure project IDs match exactly before running it...",
+      "reveal": 9,
+      "badge": "limitation: clean IDs",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Cross-reference logged hours against client billing in CSV/Excel files.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(level=logging.INFO, format=\"%(levelname)s: %(message)s\")\nlogger = logging.getLogger(\"audit_hours\")\n\n\ndef load_data(filepath: Path) -> pd.DataFrame:\n    \"\"\"Load tabular data from CSV or Excel file.\"\"\"\n    suffix = filepath.suffix.lower()\n    if suffix == \".csv\":\n        return pd.read_csv(filepath)\n    if suffix in (\".xlsx\", \".xls\"):\n        return pd.read_excel(filepath)\n    raise ValueError(f\"Unsupported format '{suffix}'. Use CSV or XLSX.\")\n\n\ndef reconcile_hours(\n    log_path: Path,\n    bill_path: Path,\n    key_col: str,\n    log_col: str,\n    bill_col: str,\n    out_path: Path,\n    rate_col: str = None,\n) -> int:\n    \"\"\"Compare logged vs billed hours and export discrepancy records.\"\"\"\n    logger.info(\"Reading timesheet data from %s\", log_path)\n    logs = load_data(log_path)\n    logger.info(\"Reading billing data from %s\", bill_path)\n    bills = load_data(bill_path)\n\n    # Normalize key column casing and whitespace\n    for df, name in ((logs, \"timesheets\"), (bills, \"invoices\")):\n        if key_col not in df.columns:\n            raise KeyError(f\"Column '{key_col}' missing from {name} file.\")\n        df[key_col] = df[key_col].astype(str).str.strip()\n\n    if log_col not in logs.columns:\n        raise KeyError(f\"Column '{log_col}' missing from timesheet file.\")\n    if bill_col not in bills.columns:\n        raise KeyError(f\"Column '{bill_col}' missing from invoice file.\")\n\n    # Aggregate duplicate entries per project key if present\n    agg_dict_logs = {log_col: \"sum\"}\n    if rate_col and rate_col in logs.columns:\n        agg_dict_logs[rate_col] = \"mean\"\n    logs_agg = logs.groupby(key_col, as_index=False).agg(agg_dict_logs)\n\n    bills_agg = bills.groupby(key_col, as_index=False).agg({bill_col: \"sum\"})\n\n    # Outer join to capture missing records on either side\n    merged = pd.merge(logs_agg, bills_agg, on=key_col, how=\"outer\").fillna(0)\n\n    merged[\"logged_hrs\"] = pd.to_numeric(merged[log_col], errors=\"coerce\").fillna(0)\n    merged[\"billed_hrs\"] = pd.to_numeric(merged[bill_col], errors=\"coerce\").fillna(0)\n    merged[\"unbilled_hrs\"] = merged[\"logged_hrs\"] - merged[\"billed_hrs\"]\n\n    if rate_col and rate_col in merged.columns:\n        rates = pd.to_numeric(merged[rate_col], errors=\"coerce\").fillna(0)\n        merged[\"unbilled_amount\"] = (merged[\"unbilled_hrs\"] * rates).round(2)\n\n    # Flag any project where logged hours exceed billed hours\n    leaks = merged[merged[\"unbilled_hrs\"] > 0.001].copy()\n\n    out_path.parent.mkdir(parents=True, exist_ok=True)\n    leaks.to_csv(out_path, index=False)\n    logger.info(\"Wrote %d discrepancy records to %s\", len(leaks), out_path)\n    return len(leaks)\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Audit logged contractor hours against invoiced client hours.\"\n    )\n    parser.add_argument(\n        \"--timesheets\",\n        required=True,\n        type=Path,\n        help=\"Path to timesheet CSV or Excel file\",\n    )\n    parser.add_argument(\n        \"--invoices\",\n        required=True,\n        type=Path,\n        help=\"Path to billing CSV or Excel file\",\n    )\n    parser.add_argument(\n        \"--key\",\n        default=\"project\",\n        help=\"Common column name to match records (default: project)\",\n    )\n    parser.add_argument(\n        \"--log-col\",\n        default=\"logged\",\n        help=\"Column containing recorded hours in timesheets (default: logged)\",\n    )\n    parser.add_argument(\n        \"--bill-col\",\n        default=\"billed\",\n        help=\"Column containing invoiced hours (default: billed)\",\n    )\n    parser.add_argument(\n        \"--rate-col\",\n        default=None,\n        help=\"Optional rate column in timesheets to calculate lost revenue\",\n    )\n    parser.add_argument(\n        \"--out\",\n        default=Path(\"unbilled_report.csv\"),\n        type=Path,\n        help=\"Destination path for discrepancy CSV (default: unbilled_report.csv)\",\n    )\n\n    args = parser.parse_args()\n\n    if not args.timesheets.exists():\n        logger.error(\"Timesheet file not found: %s\", args.timesheets)\n        sys.exit(1)\n    if not args.invoices.exists():\n        logger.error(\"Billing file not found: %s\", args.invoices)\n        sys.exit(1)\n\n    try:\n        count = reconcile_hours(\n            log_path=args.timesheets,\n            bill_path=args.invoices,\n            key_col=args.key,\n            log_col=args.log_col,\n            bill_col=args.bill_col,\n            out_path=args.out,\n            rate_col=args.rate_col,\n        )\n        print(f\"Reconciliation complete: {count} unbilled projects flagged.\")\n    except Exception as exc:\n        logger.error(\"Audit failed: %s\", exc)\n        sys.exit(1)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\nInstall dependencies using pip:\npip install pandas openpyxl\n\nHOW IT WORKS\ntool.py compares hours logged in your tracking system against hours billed to clients. It merges records on a common project identifier, sums multiple time entries automatically, and exports any project where logged hours exceed invoiced hours into a structured report.\n\nRun an audit from the command line:\npython tool.py --timesheets hours.csv --invoices billed.csv --key project --log-col logged --bill-col billed --out missing_revenue.csv\n\nTo compute financial leakage with an hourly rate column:\npython tool.py --timesheets hours.csv --invoices billed.csv --rate-col hourly_rate\n\nADAPTING IT\n- Works with both CSV and Excel (.xlsx) files without changes.\n- Adjust --key to match whatever unique identifier your tools use (e.g., job_code, ticket_id, client_ref).\n- Column names can be tailored using --log-col and --bill-col to fit your existing exports without editing the source code.\n\nLIMITATIONS\n- Project identifiers must be clean and consistent across both sheets; typos or mismatched trailing codes will prevent matching.\n- This script performs exact matching on the key column and does not perform fuzzy text matching for misspelled names.\n\nSUPPORT\nProvided as-is without warranty. Open an issue or adapt tool.py directly to suit your accounting workflow.",
+  "product_name": "Unbilled Hours Auditor CLI",
+  "product_blurb": "Quickly cross-reference timesheet logs against client billing sheets to find unbilled hours and revenue leaks. Fully configurable command-line script handling CSV and Excel exports with automated aggregation.",
+  "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)"
+}

@@ -1,0 +1,52 @@
+{
+  "slug": "export-fda-food-recalls-csv",
+  "title": "Export Latest FDA Food Recalls to CSV in Python",
+  "hook_text": "Automate Weekly FDA Recalls",
+  "description": "Download official FDA food recall enforcement notices into a clean spreadsheet using Python. Automate weekly supplier safety and inventory compliance audits with a single command.",
+  "tags": [
+    "python",
+    "automation",
+    "api",
+    "smallbusiness",
+    "compliance",
+    "csv"
+  ],
+  "code": "import pandas as pd, requests\napi = \"https://api.fda.gov/food/\"\nurl = api + \"enforcement.json?limit=25\"\nraw = requests.get(url).json()[\"results\"]\ncols = [\"recalling_firm\", \"status\"]\ndf = pd.DataFrame(raw)[cols]\ndf.to_csv(\"recalls.csv\", index=False)\nprint(f\"Saved {len(df)} food recalls\")",
+  "beats": [
+    {
+      "voice": "Checking FDA food recall notices eats an hour every Friday. Here's how to make it a single command.",
+      "reveal": 3,
+      "badge": "FDA Recalls to CSV",
+      "output": ""
+    },
+    {
+      "voice": "Point Python straight at the official openFDA enforcement endpoint and request the latest notices.",
+      "reveal": 4,
+      "badge": "Official openFDA API",
+      "output": ""
+    },
+    {
+      "voice": "Grab the results payload, isolate the recalling company and status, and load them into pandas.",
+      "reveal": 6,
+      "badge": "Filter Columns",
+      "output": ""
+    },
+    {
+      "voice": "Save the table straight to CSV for your weekly compliance log.",
+      "reveal": 8,
+      "badge": "Export CSV",
+      "output": "Saved 25 food recalls"
+    },
+    {
+      "voice": "You get an updated audit trail in seconds. Note that older enforcement reports may omit specific fields, so for new notices...",
+      "reveal": 8,
+      "badge": "Schema Limitation",
+      "output": "Saved 25 food recalls"
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"tool.py - Export official openFDA food enforcement recalls to CSV.\n\nFetches recent recall notices from the official openFDA API and exports\nselected metadata fields into a clean CSV audit log.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport sys\nimport urllib.error\nimport urllib.parse\nimport urllib.request\nimport json\nfrom datetime import datetime\n\nAPI_BASE = \"https://api.fda.gov/food/enforcement.json\"\n\nDEFAULT_FIELDS = [\n    \"recall_number\",\n    \"report_date\",\n    \"recalling_firm\",\n    \"status\",\n    \"classification\",\n    \"distribution_pattern\",\n    \"reason_for_recall\",\n]\n\n\ndef setup_logging(verbose: bool) -> None:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(\n        level=level,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%H:%M:%S\",\n    )\n\n\ndef fetch_recalls(limit: int, query: str = \"\") -> list[dict]:\n    params = {\"limit\": str(min(limit, 100))}\n    if query:\n        params[\"search\"] = query\n    \n    url = f\"{API_BASE}?{urllib.parse.urlencode(params)}\"\n    logging.info(\"Requesting data from: %s\", url)\n\n    req = urllib.request.Request(\n        url,\n        headers={\"User-Agent\": \"CodeToCapital-RecallTool/1.0\"}\n    )\n\n    try:\n        with urllib.request.urlopen(req, timeout=15) as resp:\n            payload = json.loads(resp.read().decode(\"utf-8\"))\n            return payload.get(\"results\", [])\n    except urllib.error.HTTPError as exc:\n        logging.error(\"HTTP request failed with status %d: %s\", exc.code, exc.reason)\n        return []\n    except urllib.error.URLError as exc:\n        logging.error(\"Network error reaching openFDA: %s\", exc.reason)\n        return []\n    except (json.JSONDecodeError, KeyError) as exc:\n        logging.error(\"Failed to parse API response: %s\", exc)\n        return []\n\n\ndef write_csv(records: list[dict], output_path: str, fields: list[str]) -> int:\n    if not records:\n        logging.warning(\"No records found to write.\")\n        return 0\n\n    try:\n        with open(output_path, mode=\"w\", newline=\"\", encoding=\"utf-8\") as f:\n            writer = csv.DictWriter(f, fieldnames=fields, extrasaction=\"ignore\")\n            writer.writeheader()\n            for item in records:\n                row = {field: item.get(field, \"\") for field in fields}\n                writer.writerow(row)\n        return len(records)\n    except OSError as exc:\n        logging.error(\"Could not write CSV output: %s\", exc)\n        return 0\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Export FDA food recall notices to CSV for supplier audits.\"\n    )\n    parser.add_argument(\n        \"--limit\",\n        type=int,\n        default=25,\n        help=\"Number of recall notices to fetch (1 to 100, default: 25)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        default=\"fda_food_recalls.csv\",\n        help=\"Path for output CSV file (default: fda_food_recalls.csv)\",\n    )\n    parser.add_argument(\n        \"--firm\",\n        default=\"\",\n        help=\"Optional search filter for a specific recalling firm name\",\n    )\n    parser.add_argument(\n        \"-v\", \"--verbose\",\n        action=\"store_true\",\n        help=\"Enable verbose debug logging\",\n    )\n    return parser.parse_args()\n\n\ndef main() -> int:\n    args = parse_args()\n    setup_logging(args.verbose)\n\n    query = \"\"\n    if args.firm:\n        clean_firm = args.firm.strip().replace('\"', '')\n        query = f'recalling_firm:\"{clean_firm}\"'\n\n    recalls = fetch_recalls(limit=args.limit, query=query)\n    if not recalls:\n        logging.warning(\"No recall data returned from openFDA.\")\n        return 1\n\n    written = write_csv(recalls, args.output, DEFAULT_FIELDS)\n    if written > 0:\n        logging.info(\"Successfully exported %d notices to %s\", written, args.output)\n        return 0\n    return 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. No third-party packages are required; tool.py uses only the Python standard library.\n3. Run tool.py from your terminal:\n     python tool.py --output weekly_recalls.csv\n\nHOW IT WORKS\ntool.py queries the official, public openFDA Food Enforcement endpoint (api.fda.gov).\nIt sends a structured request, parses the resulting JSON payload, maps fields\nsafely (preventing crashes if a record lacks specific optional keys), and outputs\nan audit-ready CSV file with firm names, report dates, classifications, and reasons.\n\nADAPTING IT\n- To search for a specific vendor or brand, use --firm:\n    python tool.py --firm \"Nestle\" --output vendor_audit.csv\n- To increase the retrieved batch size, use --limit (up to 100):\n    python tool.py --limit 50\n- To include extra FDA fields (like distribution states or city), append keys to\n  the DEFAULT_FIELDS list inside tool.py.\n\nLIMITATIONS\n- The openFDA public tier permits up to 240 calls per minute without an API key.\n- The openFDA enforcement endpoint indexes public notices published by the FDA;\n  very recent local alerts may experience publication delays before reaching openFDA.\n- Historic records occasionally use inconsistent field naming across older years.\n\nSUPPORT\nCode provided as-is without warranty. Users are responsible for confirming compliance\nwith openFDA terms of service.",
+  "product_name": "FDA Food Recall Monitor Kit",
+  "product_blurb": "Pull official U.S. FDA food recall enforcement notices into spreadsheet-ready CSV logs using a single command. Built for commercial kitchens, retailers, and food distributors needing fast, automated supplier compliance checks.",
+  "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet"
+}

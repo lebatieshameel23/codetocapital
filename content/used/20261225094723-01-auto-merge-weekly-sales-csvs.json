@@ -1,0 +1,52 @@
+{
+  "slug": "auto-merge-weekly-sales-csvs",
+  "title": "Automate Weekly Excel Report Merges with Python",
+  "hook_text": "Stop merging weekly files by hand.",
+  "description": "Consolidate and summarize daily spreadsheet exports automatically using a scheduled Python script. Run it on Windows Task Scheduler or cron to eliminate repetitive Monday data entry.",
+  "tags": [
+    "python",
+    "automation",
+    "pandas",
+    "excel",
+    "productivity",
+    "scheduling"
+  ],
+  "code": "import glob, pandas as pd\n\nfiles = glob.glob(\"daily_*.csv\")\ndfs = [pd.read_csv(f) for f in files]\ndf = pd.concat(dfs, ignore_index=True)\nsummary = df.groupby(\"item\")[\"total\"].sum()\nsummary.to_csv(\"weekly_summary.csv\")\nprint(f\"Merged {len(files)} daily files.\")",
+  "beats": [
+    {
+      "voice": "Most people do this by hand in Excel every week. Here's the ten-line version.",
+      "reveal": 1,
+      "badge": "Every Monday morning",
+      "output": ""
+    },
+    {
+      "voice": "Grab every daily export CSV dumped into your downloads folder this week.",
+      "reveal": 4,
+      "badge": "Batch read",
+      "output": ""
+    },
+    {
+      "voice": "Stack them into one unified table and group totals by line item.",
+      "reveal": 6,
+      "badge": "Aggregate",
+      "output": ""
+    },
+    {
+      "voice": "Export a clean summary sheet automatically without opening Excel.",
+      "reveal": 8,
+      "badge": "Weekly rollup",
+      "output": "Merged 5 daily files."
+    },
+    {
+      "voice": "Mismatched column names will fail, but schedule this on Task Scheduler so you never waste another Monday...",
+      "reveal": 8,
+      "badge": "Set and forget",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Scheduled weekly CSV consolidator and rollup generator.\nConsolidates daily CSV dumps into a single summary sheet.\n\"\"\"\n\nimport argparse\nimport glob\nimport logging\nimport os\nimport sys\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    handlers=[logging.StreamHandler(sys.stdout)]\n)\n\ndef parse_args():\n    parser = argparse.ArgumentParser(\n        description=\"Consolidate multiple daily CSV reports into a weekly summary.\"\n    )\n    parser.add_argument(\n        \"--input-dir\", \"-i\", default=\".\",\n        help=\"Directory containing daily CSV files (default: current directory)\"\n    )\n    parser.add_argument(\n        \"--pattern\", \"-p\", default=\"daily_*.csv\",\n        help=\"Filename pattern to match (default: 'daily_*.csv')\"\n    )\n    parser.add_argument(\n        \"--output\", \"-o\", default=\"weekly_summary.csv\",\n        help=\"Output CSV path (default: 'weekly_summary.csv')\"\n    )\n    parser.add_argument(\n        \"--group-by\", \"-g\", default=\"item\",\n        help=\"Column name to group and aggregate by (default: 'item')\"\n    )\n    parser.add_argument(\n        \"--sum-col\", \"-s\", default=\"total\",\n        help=\"Numeric column name to sum (default: 'total')\"\n    )\n    parser.add_argument(\n        \"--dry-run\", action=\"store_true\",\n        help=\"Inspect and list files without creating the output file\"\n    )\n    return parser.parse_args()\n\ndef main():\n    args = parse_args()\n    search_path = os.path.join(args.input_dir, args.pattern)\n    matched_files = sorted(glob.glob(search_path))\n\n    if not matched_files:\n        logging.warning(f\"No files found matching pattern: {search_path}\")\n        return 0\n\n    logging.info(f\"Found {len(matched_files)} file(s) matching '{args.pattern}'.\")\n\n    if args.dry_run:\n        logging.info(\"Dry run active. Discovered files:\")\n        for f in matched_files:\n            logging.info(f\"  -> {f}\")\n        return 0\n\n    frames = []\n    for filepath in matched_files:\n        try:\n            df = pd.read_csv(filepath)\n            if args.group_by not in df.columns or args.sum_col not in df.columns:\n                logging.error(\n                    f\"File '{filepath}' is missing required columns: \"\n                    f\"'{args.group_by}' or '{args.sum_col}'. Skipping.\"\n                )\n                continue\n            frames.append(df)\n        except Exception as err:\n            logging.error(f\"Failed to read '{filepath}': {err}\")\n\n    if not frames:\n        logging.error(\"No valid data collected across matched files. Exiting.\")\n        return 1\n\n    combined = pd.concat(frames, ignore_index=True)\n    logging.info(f\"Combined {len(frames)} files with {len(combined)} total rows.\")\n\n    try:\n        combined[args.sum_col] = pd.to_numeric(combined[args.sum_col], errors=\"coerce\").fillna(0)\n        summary = combined.groupby(args.group_by)[args.sum_col].sum().reset_index()\n        summary.sort_values(by=args.sum_col, ascending=False, inplace=True)\n    except Exception as err:\n        logging.error(f\"Aggregation failed: {err}\")\n        return 1\n\n    try:\n        out_dir = os.path.dirname(args.output)\n        if out_dir:\n            os.makedirs(out_dir, exist_ok=True)\n        summary.to_csv(args.output, index=False)\n        logging.info(f\"Successfully wrote summary to: {args.output}\")\n    except Exception as err:\n        logging.error(f\"Failed to write output file '{args.output}': {err}\")\n        return 1\n\n    return 0\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed on your system.\n2. Install required dependencies:\n   pip install pandas\n3. Run tool.py from the terminal or attach it to a scheduler (Windows Task Scheduler or cron).\n\nHOW IT WORKS\ntool.py scans a specified folder for daily CSV exports matching a glob pattern (e.g., daily_*.csv).\nIt validates that all required grouping and numeric columns exist in each file, merges the records, aggregates the numeric values using pandas, and writes out a consolidated CSV report. Includes a --dry-run mode to inspect targeted files before writing.\n\nADAPTING IT\n- Change the input directory: python tool.py --input-dir ./exports\n- Custom columns: python tool.py --group-by \"client_name\" --sum-col \"hours_billed\"\n- Custom output path: python tool.py --output ./reports/weekly_master.csv\n- Test matching files safely: python tool.py --dry-run\n- To schedule on Linux/macOS via cron (runs every Monday at 6 AM):\n  0 6 * * 1 /usr/bin/python3 /path/to/tool.py --input-dir /path/to/exports\n\nLIMITATIONS\nRequires all target CSVs to share consistent column headers. Inconsistent header spellings or deeply malformed records will be skipped with a logged error rather than merged.\n\nSUPPORT\nProvided as-is for small business automation workflows. No warranty or guarantee of suitability for any specific accounting standard.",
+  "product_name": "Scheduled CSV Rollup Automator",
+  "product_blurb": "Automatically combine daily spreadsheet exports into a single weekly aggregated report. Perfect for scheduling on cron or Windows Task Scheduler to end repetitive Monday data entry.",
+  "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)"
+}

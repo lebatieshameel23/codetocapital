@@ -1,0 +1,52 @@
+{
+  "slug": "find-conflicting-vendor-tax-ids",
+  "title": "Find Conflicting Vendor Tax IDs with Python",
+  "hook_text": "Catch duplicate Tax IDs in seconds",
+  "description": "Clean vendor master lists by detecting duplicate Tax IDs assigned to conflicting company names in pandas. Isolate split vendor profiles before tax season and export clean discrepancy reports.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "data-cleaning",
+    "small-business",
+    "finance"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"vendors.csv\")\ngrp = df.groupby(\"ein\")[\"name\"]\nbad = df[grp.transform(\"nunique\") > 1]\nbad = bad.sort_values(\"ein\")\nbad[[\"ein\", \"name\"]].to_csv(\n    \"dupes.csv\", index=False\n)\nprint(f\"Flagged {len(bad)} conflicts\")",
+  "beats": [
+    {
+      "voice": "There is a pandas transform trick that spots multiple vendor names sharing the exact same Tax ID.",
+      "reveal": 3,
+      "badge": "Vendor audit gap",
+      "output": ""
+    },
+    {
+      "voice": "Group by the tax identification number and measure the unique vendor names on each account.",
+      "reveal": 5,
+      "badge": "Group and count",
+      "output": ""
+    },
+    {
+      "voice": "Filtering for counts greater than one flags every split profile and sorts them together.",
+      "reveal": 6,
+      "badge": "Isolate conflicts",
+      "output": ""
+    },
+    {
+      "voice": "Export the flagged rows straight to a review spreadsheet to merge duplicate profiles.",
+      "reveal": 9,
+      "badge": "4 conflicts found",
+      "output": "Flagged 4 conflicts"
+    },
+    {
+      "voice": "It won't catch typos inside the EIN itself, but to catch split accounts before tax season...",
+      "reveal": 10,
+      "badge": "Sanity check",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Detect conflicting vendor names sharing identical tax IDs.\n\nScans vendor master CSV files for duplicate tax identification numbers (EINs)\nassigned to multiple different vendor names, preventing split 1099 reporting.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Find duplicate tax IDs with mismatched vendor names.\"\n    )\n    parser.add_argument(\n        \"--input\",\n        \"-i\",\n        default=\"vendors.csv\",\n        help=\"Path to vendor CSV file (default: vendors.csv)\",\n    )\n    parser.add_argument(\n        \"--id-col\",\n        default=\"ein\",\n        help=\"Column name for tax ID / EIN (default: ein)\",\n    )\n    parser.add_argument(\n        \"--name-col\",\n        default=\"name\",\n        help=\"Column name for vendor name (default: name)\",\n    )\n    parser.add_argument(\n        \"--output\",\n        \"-o\",\n        default=\"ein_conflicts.csv\",\n        help=\"Path for conflict export CSV (default: ein_conflicts.csv)\",\n    )\n    parser.add_argument(\n        \"--case-sensitive\",\n        action=\"store_true\",\n        help=\"Treat name differences in letter casing as separate entities\",\n    )\n    return parser.parse_args()\n\n\ndef audit_tax_ids(\n    input_path: str,\n    id_col: str,\n    name_col: str,\n    output_path: str,\n    case_sensitive: bool = False,\n) -> int:\n    path = Path(input_path)\n    if not path.is_file():\n        logging.error(\"Input file not found: %s\", input_path)\n        return 1\n\n    try:\n        df = pd.read_csv(path, dtype=str)\n    except Exception as exc:\n        logging.error(\"Failed to read CSV: %s\", exc)\n        return 1\n\n    required = {id_col, name_col}\n    missing = required - set(df.columns)\n    if missing:\n        logging.error(\"Missing required column(s): %s\", \", \".join(missing))\n        return 1\n\n    cleaned = df.dropna(subset=[id_col, name_col]).copy()\n    cleaned[id_col] = cleaned[id_col].str.strip()\n    cleaned[name_col] = cleaned[name_col].str.strip()\n\n    cleaned = cleaned[\n        (cleaned[id_col] != \"\") & (cleaned[name_col] != \"\")\n    ]\n\n    compare_col = name_col\n    if not case_sensitive:\n        cleaned[\"_norm_name\"] = cleaned[name_col].str.lower()\n        compare_col = \"_norm_name\"\n\n    grp = cleaned.groupby(id_col)[compare_col]\n    conflict_mask = grp.transform(\"nunique\") > 1\n\n    conflicts = cleaned[conflict_mask].sort_values(by=[id_col, name_col])\n\n    if not case_sensitive:\n        conflicts = conflicts.drop(columns=[\"_norm_name\"])\n\n    count = len(conflicts)\n    if count == 0:\n        logging.info(\"No tax ID name conflicts found across %d rows.\", len(df))\n        return 0\n\n    unique_eins = conflicts[id_col].nunique()\n    logging.info(\n        \"Flagged %d records across %d conflicting tax IDs.\",\n        count,\n        unique_eins,\n    )\n\n    try:\n        conflicts.to_csv(output_path, index=False)\n        logging.info(\"Saved conflicts to %s\", output_path)\n    except Exception as exc:\n        logging.error(\"Failed to write output file: %s\", exc)\n        return 1\n\n    return 0\n\n\ndef main() -> None:\n    args = parse_args()\n    exit_code = audit_tax_ids(\n        input_path=args.input,\n        id_col=args.id_col,\n        name_col=args.name_col,\n        output_path=args.output,\n        case_sensitive=args.case_sensitive,\n    )\n    sys.exit(exit_code)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. Install pandas:\n   pip install pandas\n3. Place your vendor export CSV in your project folder.\n\nHOW IT WORKS\nRun the script from your terminal using tool.py:\n   python tool.py --input vendors.csv --id-col ein --name-col name --output conflicts.csv\n\nThe script loads all vendor rows, trims leading/trailing whitespace, and groups records by the tax ID column. It checks the number of distinct vendor names associated with each tax ID using transform('nunique'). Any tax ID mapped to two or more distinct names is flagged and written to the output file sorted by Tax ID.\n\nADAPTING IT\n- Customer master data: Run tool.py on client lists by setting --id-col tax_id and --name-col company_name.\n- Case insensitivity: By default, tool.py treats 'Acme Corp' and 'acme corp' as matching names so casing alone does not create false positives. Pass --case-sensitive if your accounting system considers capitalization distinct.\n- Custom field headers: If your ERP uses 'EIN' or 'Vendor_Legal_Name', specify them with --id-col and --name-col flags.\n\nLIMITATIONS\n- tool.py flags exact string differences. Minor typos (like 'Acme Corp.' vs 'Acme Corp') will correctly be flagged for human review, but miskeyed tax IDs that accidentally match another valid tax ID cannot be identified without an external IRS TIN matching service.\n- Does not validate whether the EIN matches standard 9-digit IRS formats.\n\nSUPPORT\nProvided as-is for operational automation. No warranty or tax compliance guarantees are provided. Validate all flagged profile merges with your accounting team before altering production ledgers.",
+  "product_name": "Vendor Tax ID Conflict Detector",
+  "product_blurb": "Audit vendor master data exports to catch multiple payee names sharing the same Tax ID or EIN before year-end filing. Exports clean CSV conflict reports with customizable column matching and case normalization.",
+  "pillar": "Spot duplicates or errors in business data with a few lines of pandas"
+}
