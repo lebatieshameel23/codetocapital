@@ -1,0 +1,52 @@
+{
+  "slug": "extract-po-numbers-from-pdfs",
+  "title": "Find Purchase Order Numbers in Vendor PDFs with Python",
+  "hook_text": "Pull PO numbers from PDFs instantly",
+  "description": "Stop clicking through vendor order confirmations just to copy purchase order numbers. This short Python script scans digital PDFs and pulls every matching PO into clean text in seconds.",
+  "tags": [
+    "python",
+    "automation",
+    "pdf",
+    "accounting",
+    "pypdf",
+    "smallbusiness"
+  ],
+  "code": "import glob, re\nfrom pypdf import PdfReader\n\nfor f in glob.glob(\"pos/*.pdf\"):\n  pdf = PdfReader(f)\n  txt = pdf.pages[0].extract_text()\n  m = re.search(r\"PO\\s*#?([A-Z0-9-]+)\", txt)\n  if m:\n    print(f, m.group(1))",
+  "beats": [
+    {
+      "voice": "There is an eight-line Python pattern that pulls every PO number out of your vendor PDFs.",
+      "reveal": 2,
+      "badge": "Target: PO Numbers",
+      "output": ""
+    },
+    {
+      "voice": "Point Python at your folder of PDF confirmations and grab the first page text from each file.",
+      "reveal": 6,
+      "badge": "Read PDF text",
+      "output": ""
+    },
+    {
+      "voice": "Then use a regular expression to capture whatever alphanumeric code follows the purchase order label.",
+      "reveal": 7,
+      "badge": "Extract PO match",
+      "output": ""
+    },
+    {
+      "voice": "Run it, and you get every purchase order paired with its file in seconds.",
+      "reveal": 9,
+      "badge": "PO extracted",
+      "output": "pos/vendor_acme.pdf PO-98421"
+    },
+    {
+      "voice": "Scanned image PDFs need OCR first, but for digital orders...",
+      "reveal": 9,
+      "badge": "Text-based only",
+      "output": "pos/vendor_acme.pdf PO-98421"
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Extract purchase order numbers from digital PDF documents into CSV.\n\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport os\nimport re\nimport sys\nfrom pathlib import Path\nfrom pypdf import PdfReader\nfrom pypdf.errors import PdfReadError\n\ndef setup_logging(verbose: bool) -> None:\n    level = logging.DEBUG if verbose else logging.INFO\n    logging.basicConfig(level=level, format=\"%(levelname)s: %(message)s\")\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Extract PO numbers from vendor PDF files into a CSV or stdout.\"\n    )\n    parser.add_argument(\n        \"--input-dir\",\n        \"-i\",\n        type=Path,\n        default=Path(\".\"),\n        help=\"Directory containing PDF files (default: current directory)\",\n    )\n    parser.add_argument(\n        \"--output-csv\",\n        \"-o\",\n        type=Path,\n        help=\"Optional path to write results as CSV\",\n    )\n    parser.add_argument(\n        \"--pattern\",\n        \"-p\",\n        type=str,\n        default=r\"(?:PO|P\\.O\\.|Purchase\\s*Order)\\s*#?[:\\s]*([A-Z0-9-_/]+)\",\n        help=\"Regex pattern with one capture group for the PO string\",\n    )\n    parser.add_argument(\n        \"--pages\",\n        type=int,\n        default=1,\n        help=\"Number of pages to inspect per PDF (default: 1)\",\n    )\n    parser.add_argument(\n        \"--verbose\",\n        \"-v\",\n        action=\"store_true\",\n        help=\"Enable verbose debug output\",\n    )\n    return parser.parse_args()\n\ndef extract_po_from_pdf(path: Path, pattern: re.Pattern, max_pages: int) -> str | None:\n    try:\n        reader = PdfReader(str(path))\n        pages_to_check = min(len(reader.pages), max_pages)\n        for page_idx in range(pages_to_check):\n            text = reader.pages[page_idx].extract_text() or \"\"\n            match = pattern.search(text)\n            if match:\n                return match.group(1).strip()\n    except PdfReadError as err:\n        logging.warning(\"Skipping corrupt or encrypted PDF %s: %s\", path.name, err)\n    except Exception as err:\n        logging.warning(\"Unexpected error reading %s: %s\", path.name, err)\n    return None\n\ndef main() -> int:\n    args = parse_args()\n    setup_logging(args.verbose)\n\n    if not args.input_dir.is_dir():\n        logging.error(\"Provided input path is not a directory: %s\", args.input_dir)\n        return 1\n\n    try:\n        po_regex = re.compile(args.pattern, re.IGNORECASE)\n    except re.error as err:\n        logging.error(\"Invalid regular expression pattern: %s\", err)\n        return 1\n\n    pdf_files = sorted(args.input_dir.glob(\"*.pdf\"))\n    if not pdf_files:\n        logging.warning(\"No .pdf files found in %s\", args.input_dir)\n        return 0\n\n    results = []\n    found_count = 0\n    for pdf_path in pdf_files:\n        po = extract_po_from_pdf(pdf_path, po_regex, args.pages)\n        results.append({\"file_name\": pdf_path.name, \"po_number\": po or \"NOT_FOUND\"})\n        if po:\n            found_count += 1\n            logging.debug(\"Found PO '%s' in %s\", po, pdf_path.name)\n        else:\n            logging.debug(\"No match in %s\", pdf_path.name)\n\n    logging.info(\"Processed %d PDF files. Extracted %d PO numbers.\", len(pdf_files), found_count)\n\n    if args.output_csv:\n        try:\n            args.output_csv.parent.mkdir(parents=True, exist_ok=True)\n            with open(args.output_csv, \"w\", newline=\"\", encoding=\"utf-8\") as f:\n                writer = csv.DictWriter(f, fieldnames=[\"file_name\", \"po_number\"])\n                writer.writeheader()\n                writer.writerows(results)\n            logging.info(\"Wrote results to %s\", args.output_csv)\n        except OSError as err:\n            logging.error(\"Failed writing CSV file: %s\", err)\n            return 1\n    else:\n        for row in results:\n            print(f\"{row['file_name']}\\t{row['po_number']}\")\n\n    return 0\n\nif __name__ == \"__main__\":\n    sys.exit(main())",
+  "kit_readme": "SETUP\n1. Ensure you have Python 3.10+ installed.\n2. Install required dependencies:\n   pip install pypdf\n3. Place tool.py in your project directory or path.\n\nHOW IT WORKS\ntool.py scans a target directory for PDF documents, extracts text from the first N pages of each file, and runs a configurable regular expression pattern to identify purchase order references. Results are written directly to stdout or saved to a clean CSV summary.\n\nQuick run:\n  python tool.py --input-dir ./vendor_orders\n\nExport to CSV:\n  python tool.py --input-dir ./vendor_orders --output-csv po_summary.csv\n\nCheck the first 3 pages per document:\n  python tool.py --input-dir ./vendor_orders --pages 3\n\nADAPTING IT\nDifferent vendors format PO identifiers differently (e.g. \"PO# 10243\", \"P.O. Number: ABC-99\"). You can override the matching regex via the command line:\n  python tool.py --pattern \"Order Ref:\\s*([0-9]{6,8})\"\n\nLIMITATIONS\n- Text-based digital PDFs only. Scanned image documents without an embedded text layer require an OCR preprocessor (e.g., Tesseract).\n- Multi-column complex layouts may scramble word order in some pypdf extractions.\n\nSUPPORT\nCode is provided as-is without warranty. Check logs with --verbose to diagnose unmatched files.",
+  "product_name": "Vendor PDF Purchase Order Extractor",
+  "product_blurb": "Extract purchase order numbers from folders of vendor confirmations directly into CSV spreadsheets. Built with pypdf and Python for automated reconciliation without manual data entry.",
+  "pillar": "Extract data from PDFs or text files you own with a short script"
+}

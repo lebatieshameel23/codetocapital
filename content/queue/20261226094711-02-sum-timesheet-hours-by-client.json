@@ -1,0 +1,52 @@
+{
+  "slug": "sum-timesheet-hours-by-client",
+  "title": "Sum Weekly Timesheet Hours by Client with Python",
+  "hook_text": "Sum Timesheets in 7 Lines",
+  "description": "Aggregate raw contractor timesheet exports into client billing totals in seconds. This Python script eliminates manual pivot tables and prepares clean summaries for your invoicing workflow.",
+  "tags": [
+    "python",
+    "pandas",
+    "timesheets",
+    "csv",
+    "accounting",
+    "freelance"
+  ],
+  "code": "import pandas as pd\n\ndf = pd.read_csv(\"timesheets.csv\")\nbill = df[df[\"billable\"] == 1]\nres = bill.groupby(\"client\")[\"hours\"].sum()\nres.to_csv(\"billed_hours.csv\")\nprint(f\"Exported {len(res)} client totals\")",
+  "beats": [
+    {
+      "voice": "Say you spend an hour every Friday manually summing raw timesheet logs across clients.",
+      "reveal": 0,
+      "badge": "Result first",
+      "output": "Exported 8 client totals"
+    },
+    {
+      "voice": "Instead of pivot tables, load your CSV into pandas in two lines.",
+      "reveal": 3,
+      "badge": "Load timesheet",
+      "output": ""
+    },
+    {
+      "voice": "Filter for billable tasks and sum total hours per client.",
+      "reveal": 5,
+      "badge": "Sum by client",
+      "output": ""
+    },
+    {
+      "voice": "Write the final totals straight to a CSV.",
+      "reveal": 7,
+      "badge": "Clean CSV ready",
+      "output": "Exported 8 client totals"
+    },
+    {
+      "voice": "It requires clean numeric hours, so check for text entries before this runs next Friday.",
+      "reveal": 7,
+      "badge": "Limitation",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Aggregate and summarize billable timesheet hours by client.\nPart of CodeToCapital automation kits.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(level=logging.INFO, format=\"%(levelname)s: %(message)s\")\n\n\ndef process_timesheets(\n    input_path: Path,\n    output_path: Path,\n    rate: float | None = None,\n    dry_run: bool = False,\n) -> int:\n    \"\"\"Summarizes billable hours per client and optionally calculates revenue.\"\"\"\n    if not input_path.exists():\n        logging.error(\"Input file not found: %s\", input_path)\n        return 1\n\n    try:\n        df = pd.read_csv(input_path)\n    except Exception as exc:\n        logging.error(\"Failed to read CSV: %s\", exc)\n        return 1\n\n    required_cols = {\"client\", \"hours\"}\n    missing = required_cols - set(df.columns)\n    if missing:\n        logging.error(\"Missing required column(s): %s\", \", \".join(missing))\n        return 1\n\n    # Coerce non-numeric hours safely\n    df[\"hours\"] = pd.to_numeric(df[\"hours\"], errors=\"coerce\")\n    invalid_hours = df[\"hours\"].isna().sum()\n    if invalid_hours > 0:\n        logging.warning(\"Found %d non-numeric hour rows; defaulted to 0.0\", invalid_hours)\n        df[\"hours\"] = df[\"hours\"].fillna(0.0)\n\n    # Filter billable flag if column exists\n    if \"billable\" in df.columns:\n        billable_mask = df[\"billable\"].astype(str).str.strip().str.lower().isin(\n            [\"true\", \"1\", \"yes\", \"y\"]\n        )\n        filtered = df[billable_mask]\n    else:\n        filtered = df\n\n    if filtered.empty:\n        logging.warning(\"No billable records found to summarize.\")\n        return 0\n\n    summary = (\n        filtered.groupby(\"client\")[\"hours\"]\n        .agg([\"sum\", \"count\"])\n        .reset_index()\n        .rename(columns={\"sum\": \"total_hours\", \"count\": \"entry_count\"})\n    )\n\n    summary[\"total_hours\"] = summary[\"total_hours\"].round(2)\n\n    if rate is not None and rate > 0:\n        summary[\"total_revenue\"] = (summary[\"total_hours\"] * rate).round(2)\n\n    logging.info(\"Summarized %d clients from %d entries.\", len(summary), len(filtered))\n\n    if dry_run:\n        logging.info(\"DRY-RUN mode active. Output preview:\")\n        print(summary.to_string(index=False))\n        return 0\n\n    try:\n        output_path.parent.mkdir(parents=True, exist_ok=True)\n        summary.to_csv(output_path, index=False)\n        logging.info(\"Successfully exported summary to %s\", output_path)\n        return 0\n    except Exception as exc:\n        logging.error(\"Failed to write output CSV: %s\", exc)\n        return 1\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Aggregate billable contractor hours from a raw timesheet CSV.\"\n    )\n    parser.add_argument(\n        \"-i\", \"--input\", default=\"timesheets.csv\", help=\"Path to input timesheet CSV\"\n    )\n    parser.add_argument(\n        \"-o\", \"--output\", default=\"client_totals.csv\", help=\"Path for output summary CSV\"\n    )\n    parser.add_argument(\n        \"--rate\", type=float, default=None, help=\"Optional standard billing rate per hour\"\n    )\n    parser.add_argument(\n        \"--dry-run\", action=\"store_true\", help=\"Print summary without writing output file\"\n    )\n\n    args = parser.parse_args()\n    status = process_timesheets(\n        input_path=Path(args.input),\n        output_path=Path(args.output),\n        rate=args.rate,\n        dry_run=args.dry_run,\n    )\n    sys.exit(status)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed on your machine.\n2. Install required dependencies:\n   pip install pandas\n3. Place your raw timesheet export in the same directory as tool.py.\n\nHOW IT WORKS\nRun tool.py from your terminal:\n  python tool.py --input timesheets.csv --output client_totals.csv\n\nThe script reads raw timesheet logs, isolates billable entries (accepting true, 1, or yes), aggregates total hours and entry counts per client, and exports a clean summary CSV. Use the --dry-run flag to preview totals in the terminal without creating an output file.\n\nADAPTING IT\n- Custom Billing Rates: Add the --rate flag (e.g., --rate 85.00) to automatically compute a total_revenue column.\n- Group by Contractor: Change df.groupby(\"client\") to df.groupby([\"client\", \"contractor\"]) to see sub-totals per worker.\n- Custom Column Names: If your software exports \"Account\" instead of \"client\", update the groupby target in process_timesheets().\n\nLIMITATIONS\n- Input CSV must have at least 'client' and 'hours' columns.\n- Does not automatically reconcile different currency rates across different team members unless adapted.\n- Assumes all times are entered in decimal hours rather than HH:MM strings.\n\nSUPPORT\nProvided as-is without warranty. For bugs or workflow customizations, reach out via CodeToCapital support channels.",
+  "product_name": "Timesheet to Invoice CSV Aggregator",
+  "product_blurb": "Turn messy timesheet logs into clean, grouped billing summaries ready for invoicing in seconds. Handles missing values, filters non-billable entries, and calculates revenue automatically.",
+  "pillar": "Automate a boring spreadsheet or CSV task with Python"
+}
