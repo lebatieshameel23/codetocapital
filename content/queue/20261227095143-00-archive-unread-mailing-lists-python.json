@@ -1,0 +1,52 @@
+{
+  "slug": "archive-unread-mailing-lists-python",
+  "title": "Archive Unread Mailing Lists with 10 Lines of Python",
+  "hook_text": "Preview inbox cleanup before archiving",
+  "description": "Scan your inbox for mailing lists and newsletters using the List-Unsubscribe header and verify every subject before touching an email. A full Python kit with safe dry-run inspection and bulk archival controls is included.",
+  "tags": [
+    "python",
+    "email automation",
+    "inbox zero",
+    "imap",
+    "python automation",
+    "productivity tools"
+  ],
+  "code": "import imaplib, os, email\nm = imaplib.IMAP4_SSL(\"imap.mail.com\")\nm.login(os.getenv(\"U\"), os.getenv(\"P\"))\nm.select(\"INBOX\")\nq = 'HEADER List-Unsubscribe \"\"'\n_, ids = m.search(None, q)\nfor i in ids[0].split()[:3]:\n    _, b = m.fetch(i, \"(RFC822.HEADER)\")\n    s = email.message_from_bytes(b[0][1])\n    print(f\"DRY RUN: {s['Subject'][:25]}\")",
+  "beats": [
+    {
+      "voice": "Here is every newsletter in your inbox queued for archive before you move a single message.",
+      "reveal": 0,
+      "badge": "SAFE DRY RUN",
+      "output": "DRY RUN: Weekly Market Digest"
+    },
+    {
+      "voice": "Connect to your mail provider with standard IMAP and search specifically for the List-Unsubscribe header.",
+      "reveal": 4,
+      "badge": "IMAP LOGIN",
+      "output": ""
+    },
+    {
+      "voice": "That header isolates automated recurring mail from personal emails or real client inquiries.",
+      "reveal": 6,
+      "badge": "HEADER SEARCH",
+      "output": ""
+    },
+    {
+      "voice": "Pull the message headers to log each subject line first, confirming exactly what gets cleared.",
+      "reveal": 10,
+      "badge": "VERIFIED SUBJECTS",
+      "output": "DRY RUN: Product Launch Update"
+    },
+    {
+      "voice": "Check your provider IMAP quotas before bulk moving. Just generate a secure app password first...",
+      "reveal": 10,
+      "badge": "USE APP PASSWORD",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Safely audit and archive newsletter emails using IMAP.\n\nConnects to an IMAP mailbox, identifies emails containing\nList-Unsubscribe headers, displays matching message subjects,\nand supports both safe dry-run preview and confirmed archival.\n\"\"\"\n\nimport argparse\nimport email\nfrom email.header import decode_header\nimport imaplib\nimport logging\nimport os\nimport sys\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\nlogger = logging.getLogger(\"tool\")\n\n\ndef decode_mime_words(raw_header: str) -> str:\n    \"\"\"Decode MIME encoded-word syntax in email headers.\"\"\"\n    if not raw_header:\n        return \"(No Subject)\"\n    decoded_parts = []\n    for part, enc in decode_header(raw_header):\n        if isinstance(part, bytes):\n            decoded_parts.append(part.decode(enc or \"utf-8\", errors=\"replace\"))\n        else:\n            decoded_parts.append(str(part))\n    return \" \".join(decoded_parts).strip()\n\n\ndef run_inbox_cleanup(\n    host: str,\n    user: str,\n    password: str,\n    target_folder: str,\n    limit: int,\n    execute: bool,\n) -> int:\n    \"\"\"Search for newsletter emails and optionally move them.\"\"\"\n    try:\n        client = imaplib.IMAP4_SSL(host)\n        client.login(user, password)\n    except Exception as exc:\n        logger.error(f\"Authentication failed on {host}: {exc}\")\n        return 1\n\n    try:\n        client.select(\"INBOX\")\n        query = 'HEADER List-Unsubscribe \"\"'\n        status, data = client.search(None, query)\n        if status != \"OK\":\n            logger.error(\"Search query failed.\")\n            return 1\n\n        msg_ids = data[0].split()\n        total_found = len(msg_ids)\n        logger.info(f\"Found {total_found} newsletter emails in INBOX.\")\n\n        if not msg_ids:\n            logger.info(\"No matching emails to process.\")\n            return 0\n\n        batch = msg_ids[:limit] if limit > 0 else msg_ids\n        logger.info(f\"Processing {len(batch)} emails (execute={execute})...\")\n\n        moved_count = 0\n        for msg_id in batch:\n            res, hdr_data = client.fetch(msg_id, \"(RFC822.HEADER)\")\n            if res != \"OK\" or not hdr_data or not hdr_data[0]:\n                continue\n\n            msg = email.message_from_bytes(hdr_data[0][1])\n            subject = decode_mime_words(msg.get(\"Subject\", \"\"))\n            sender = msg.get(\"From\", \"Unknown Sender\")[:35]\n\n            if not execute:\n                print(f\"[DRY RUN] Would archive: [{sender}] {subject[:45]}\")\n                continue\n\n            # Execute move: copy to target folder and mark deleted in INBOX\n            copy_res, _ = client.copy(msg_id, target_folder)\n            if copy_res == \"OK\":\n                client.store(msg_id, \"+FLAGS\", \"(\\\\Deleted)\")\n                moved_count += 1\n                print(f\"[ARCHIVED] [{sender}] {subject[:45]}\")\n            else:\n                logger.warning(f\"Failed to copy message {msg_id.decode()} to {target_folder}\")\n\n        if execute and moved_count > 0:\n            client.expunge()\n            logger.info(f\"Successfully archived {moved_count} emails to '{target_folder}'.\")\n        elif not execute:\n            logger.info(\"Dry run completed. Run with --execute to perform moves.\")\n\n        return 0\n    except Exception as exc:\n        logger.error(f\"Error during email processing: {exc}\")\n        return 1\n    finally:\n        try:\n            client.close()\n            client.logout()\n        except Exception:\n            pass\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Scan and safely archive newsletter subscriptions via IMAP.\"\n    )\n    parser.add_argument(\"--host\", default=os.getenv(\"IMAP_HOST\", \"imap.gmail.com\"), help=\"IMAP host\")\n    parser.add_argument(\"--user\", default=os.getenv(\"IMAP_USER\"), help=\"Email username/address\")\n    parser.add_argument(\"--password\", default=os.getenv(\"IMAP_PASS\"), help=\"App password or password\")\n    parser.add_argument(\"--target\", default=\"Archive\", help=\"Destination IMAP folder (default: Archive)\")\n    parser.add_argument(\"--limit\", type=int, default=25, help=\"Maximum messages to process (default: 25)\")\n    parser.add_argument(\"--execute\", action=\"store_true\", help=\"Move emails instead of previewing\")\n\n    args = parser.parse_args()\n\n    if not args.user or not args.password:\n        logger.error(\"Missing credentials. Set IMAP_USER and IMAP_PASS or pass --user and --password.\")\n        sys.exit(1)\n\n    code = run_inbox_cleanup(\n        host=args.host,\n        user=args.user,\n        password=args.password,\n        target_folder=args.target,\n        limit=args.limit,\n        execute=args.execute,\n    )\n    sys.exit(code)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed. Only Python standard library modules are required.\n2. Create an App Password inside your email provider settings (e.g., Google Account > Security > App Passwords).\n3. Set your environment variables:\n   export IMAP_HOST=\"imap.gmail.com\"\n   export IMAP_USER=\"your-email@example.com\"\n   export IMAP_PASS=\"your-app-password\"\n\nHOW IT WORKS\ntool.py queries your IMAP server using the standard 'HEADER List-Unsubscribe \"\"' filter. This detects automated broadcast messages and marketing lists without catching standard personal or client correspondence. By default, tool.py runs in preview mode: it fetches the headers, decodes any RFC-2047 MIME subject lines, and prints what it found without modifying or moving any message.\n\nADAPTING IT\n- To preview up to 50 newsletters:\n  python tool.py --limit 50\n- To actually move messages to an archive folder (e.g., '[Gmail]/All Mail' or 'Archive'):\n  python tool.py --limit 25 --target \"Archive\" --execute\n- To inspect other custom headers, modify the search query parameter in `client.search` to target headers like 'Precedence bulk' or specific domain senders.\n\nLIMITATIONS\n- Requires an IMAP-enabled mail server with SSL support.\n- Some webmail providers throttle rapid IMAP copy and expunge operations; run batches of 50-100 to avoid rate limits.\n- The List-Unsubscribe header is standard on reputable mailing lists, but spammers who omit this header will not be matched.\n\nSUPPORT\nProvided as-is without warranty. Test all workflows with default dry-run mode before running with --execute.\n",
+  "product_name": "Inbox Newsletter Triage & Archiver Kit",
+  "product_blurb": "Safely detect automated mailing lists using RFC headers and preview inbox cleanup before touching a single email. Includes dry-run inspection, customizable batch limits, and safe archival controls.",
+  "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first"
+}

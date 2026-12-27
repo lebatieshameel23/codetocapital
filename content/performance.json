@@ -1,18 +1,18 @@
 {
-  "updated": "2026-12-26T09:10:54.220246+00:00",
-  "videos_scored": 74,
+  "updated": "2026-12-27T09:34:11.359448+00:00",
+  "videos_scored": 76,
   "pillar_weights": {
-    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.17,
-    "Rename, sort or clean up hundreds of files in one command": 0.95,
-    "Spot duplicates or errors in business data with a few lines of pandas": 0.54,
-    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.82,
-    "Extract data from PDFs or text files you own with a short script": 1.4,
-    "Use an AI/LLM API call to classify, summarise or tag messy text": 0.42,
-    "Automate a boring spreadsheet or CSV task with Python": 1.1,
-    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 1.03,
-    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.55,
+    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.07,
+    "Rename, sort or clean up hundreds of files in one command": 0.96,
+    "Spot duplicates or errors in business data with a few lines of pandas": 0.55,
+    "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.83,
+    "Extract data from PDFs or text files you own with a short script": 1.42,
+    "Use an AI/LLM API call to classify, summarise or tag messy text": 0.37,
+    "Automate a boring spreadsheet or CSV task with Python": 1.11,
+    "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 1.05,
+    "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.56,
     "Get an alert (Discord, Telegram or email) when a file or a page you are allowed to monitor changes": 0.43,
-    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.68
+    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.69
   },
   "top": [
     "Extract Invoice Totals from PDFs with 10 Lines of Python",

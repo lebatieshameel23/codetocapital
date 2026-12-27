@@ -86,7 +86,9 @@
     "2026-12-23T18:00:00+02:00": "OjFrP0mjIa8",
     "2026-12-24T12:00:00+02:00": "ozkY0W5Uu1g",
     "2026-12-26T12:00:00+02:00": "PNGL_lSBE-8",
-    "2026-12-26T18:00:00+02:00": "Z_OOzt6u_9g"
+    "2026-12-26T18:00:00+02:00": "Z_OOzt6u_9g",
+    "2026-12-28T12:00:00+02:00": "VBGSb7QC2A4",
+    "2026-12-28T18:00:00+02:00": "hLW1Ty1ITCw"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -641,6 +643,20 @@
       "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)",
       "ep": 79,
       "publishAt": "2026-12-26T16:00:00.000Z"
+    },
+    "VBGSb7QC2A4": {
+      "slug": "export-fda-food-recalls-csv",
+      "title": "Export Latest FDA Food Recalls to CSV in Python",
+      "pillar": "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet",
+      "ep": 80,
+      "publishAt": "2026-12-28T10:00:00.000Z"
+    },
+    "hLW1Ty1ITCw": {
+      "slug": "find-conflicting-vendor-tax-ids",
+      "title": "Find Conflicting Vendor Tax IDs with Python",
+      "pillar": "Spot duplicates or errors in business data with a few lines of pandas",
+      "ep": 81,
+      "publishAt": "2026-12-28T16:00:00.000Z"
     }
   },
   "replied": []

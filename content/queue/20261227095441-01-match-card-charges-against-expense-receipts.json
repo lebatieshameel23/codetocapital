@@ -1,0 +1,52 @@
+{
+  "slug": "match-card-charges-against-expense-receipts",
+  "title": "Match Card Charges Against Expense Receipts in Python",
+  "hook_text": "You don't need paid tools for this",
+  "description": "Reconcile corporate card transactions against employee expense reports using seven lines of Python. Automatically flag missing receipts and save hours of manual cross-checking every month.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "automation",
+    "smallbusiness",
+    "bookkeeping"
+  ],
+  "code": "import pandas as pd\ncard = pd.read_csv(\"card_charges.csv\")\nclaims = pd.read_csv(\"claims.csv\")\nm = card.merge(claims, on=\"ref\", how=\"left\")\nmissing = m[m[\"claim_id\"].isna()]\nmissing.to_csv(\"unmatched.csv\", index=False)\nprint(f\"Flagged {len(missing)} missing\")",
+  "beats": [
+    {
+      "voice": "...you do not need paid software to match corporate card charges against employee receipts.",
+      "reveal": 3,
+      "badge": "BUSTING THE MYTH",
+      "output": ""
+    },
+    {
+      "voice": "Load your bank transaction export and your team's submitted claims using pandas.",
+      "reveal": 4,
+      "badge": "LEFT JOIN ON ID",
+      "output": ""
+    },
+    {
+      "voice": "A left merge aligns every card charge with its filed claim by transaction reference.",
+      "reveal": 5,
+      "badge": "FILTER UNFILED",
+      "output": ""
+    },
+    {
+      "voice": "Filter for rows where the claim ID is empty, and export the discrepancies directly to CSV.",
+      "reveal": 7,
+      "badge": "RECONCILED",
+      "output": "Flagged 4 missing"
+    },
+    {
+      "voice": "It requires clean reference IDs from both banking and filing systems, but it proves...",
+      "reveal": 7,
+      "badge": "LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Reconcile corporate card charges against expense claim reports.\n\"\"\"\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\"\n)\nlogger = logging.getLogger(__name__)\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Cross-reference corporate credit card transactions with filed expense claims.\"\n    )\n    parser.add_argument(\n        \"--card-file\",\n        required=True,\n        type=Path,\n        help=\"Path to CSV file with bank card charges.\"\n    )\n    parser.add_argument(\n        \"--claims-file\",\n        required=True,\n        type=Path,\n        help=\"Path to CSV file with submitted expense claims.\"\n    )\n    parser.add_argument(\n        \"--ref-col\",\n        default=\"ref\",\n        help=\"Column name containing the matching reference or transaction ID (default: ref).\"\n    )\n    parser.add_argument(\n        \"--claim-id-col\",\n        default=\"claim_id\",\n        help=\"Column name identifying the claim record (default: claim_id).\"\n    )\n    parser.add_argument(\n        \"--output\",\n        type=Path,\n        default=Path(\"unmatched_charges.csv\"),\n        help=\"Output CSV destination for unmatched charges (default: unmatched_charges.csv).\"\n    )\n    return parser.parse_args()\n\n\ndef main() -> int:\n    args = parse_args()\n\n    if not args.card_file.is_file():\n        logger.error(\"Card statement file not found: %s\", args.card_file)\n        return 1\n\n    if not args.claims_file.is_file():\n        logger.error(\"Claims file not found: %s\", args.claims_file)\n        return 1\n\n    try:\n        card_df = pd.read_csv(args.card_file)\n        claims_df = pd.read_csv(args.claims_file)\n    except Exception as exc:\n        logger.error(\"Failed reading input CSV files: %s\", exc)\n        return 1\n\n    for df_name, df, col in [\n        (\"card file\", card_df, args.ref_col),\n        (\"claims file\", claims_df, args.ref_col),\n        (\"claims file\", claims_df, args.claim_id_col),\n    ]:\n        if col not in df.columns:\n            logger.error(\"Expected column '%s' missing from %s.\", col, df_name)\n            return 1\n\n    # Normalize reference keys to clean string representations\n    card_df[\"_clean_ref\"] = card_df[args.ref_col].astype(str).str.strip()\n    claims_df[\"_clean_ref\"] = claims_df[args.ref_col].astype(str).str.strip()\n\n    # Merge card transactions with expense claims\n    merged = card_df.merge(\n        claims_df[[args.claim_id_col, \"_clean_ref\"]],\n        on=\"_clean_ref\",\n        how=\"left\"\n    )\n\n    unmatched = merged[merged[args.claim_id_col].isna()].drop(columns=[\"_clean_ref\"])\n\n    logger.info(\"Total card transactions: %d\", len(card_df))\n    logger.info(\"Matched claims: %d\", len(card_df) - len(unmatched))\n    logger.info(\"Unmatched card charges: %d\", len(unmatched))\n\n    if len(unmatched) > 0:\n        try:\n            unmatched.to_csv(args.output, index=False)\n            logger.info(\"Saved unmatched charges to %s\", args.output)\n        except Exception as exc:\n            logger.error(\"Could not write output file: %s\", exc)\n            return 1\n    else:\n        logger.info(\"All charges successfully matched to expense claims. No file created.\")\n\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed on your computer.\n2. Install the pandas dependency:\n   pip install pandas\n3. Place tool.py in your working folder alongside your CSV exports.\n\nHOW IT WORKS\ntool.py reconciles credit card statements against submitted expense reports:\n1. It parses both CSVs and validates required identification headers.\n2. It standardizes key references to prevent mismatching due to surrounding whitespace.\n3. It executes a left outer join to locate card purchases missing an associated receipt or claim ID.\n4. It outputs all unverified card charges directly into a review CSV.\n\nRun the tool with defaults:\n   python tool.py --card-file card_charges.csv --claims-file claims.csv\n\nOr customize column names and output:\n   python tool.py --card-file charges.csv --claims-file reports.csv --ref-col Transaction_ID --claim-id-col Report_No --output audit_flagged.csv\n\nADAPTING IT\n- Amount Matching: Add an optional condition checking if card amount equals reported claim amount within a small currency tolerance.\n- Multi-card Support: Add a cardholder email or employee ID column check to segment output files per department manager.\n- Excel Files: Swap pd.read_csv() for pd.read_excel() if your accounting team exports .xlsx workbooks.\n\nLIMITATIONS\n- Both datasets must share an identical transaction identifier or reference key. If card charges lack reference IDs, matching requires fuzzy heuristics (such as matching date, amount, and merchant name).\n- Duplicate transaction IDs across different purchases can produce repeated rows in the output.\n\nSUPPORT\nThis script is provided as educational automation code without warranty. Verify output summaries before initiating billing or payroll adjustments.",
+  "product_name": "Credit Card Expense Reconciliation CLI",
+  "product_blurb": "Reconcile corporate card transactions against employee expense filings in seconds. Automatically detect missing receipts and unfiled claims without paying for enterprise expense platforms.",
+  "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)"
+}
