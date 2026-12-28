@@ -1,0 +1,52 @@
+{
+  "slug": "track-disk-usage-schedule-python",
+  "title": "Track Disk Usage on a Schedule with Python",
+  "hook_text": "Catch full hard drives before crashes",
+  "description": "Log disk space usage automatically to a rolling text file before your servers run out of room. Schedule it with cron or Task Scheduler in under 10 lines of standard Python.",
+  "tags": [
+    "python",
+    "automation",
+    "sysadmin",
+    "devops",
+    "scheduling",
+    "cron"
+  ],
+  "code": "from datetime import date\nimport shutil\n\ntotal, used, free = shutil.disk_usage(\".\")\npct = round((used / total) * 100, 1)\nlog = f\"{date.today()}: {pct}% used\\n\"\nwith open(\"disk_log.txt\", \"a\") as f:\n    f.write(log)\nprint(f\"Logged: {pct}% disk used\")",
+  "beats": [
+    {
+      "voice": "A full drive will crash your database or point-of-sale register without warning.",
+      "reveal": 0,
+      "badge": "Daily Storage Audit",
+      "output": "Logged: 78.4% disk used"
+    },
+    {
+      "voice": "Instead of manually checking server storage every week, let Python log it for you.",
+      "reveal": 2,
+      "badge": "Standard Library",
+      "output": ""
+    },
+    {
+      "voice": "Import shutil and datetime. Grab total and used bytes for your target drive, then calculate the used percentage.",
+      "reveal": 5,
+      "badge": "Calculate Usage",
+      "output": ""
+    },
+    {
+      "voice": "Append today's timestamp and usage directly to a rolling text log so you can spot trends.",
+      "reveal": 9,
+      "badge": "Append to Log",
+      "output": "Logged: 78.4% disk used"
+    },
+    {
+      "voice": "This script logs local drives only, but you can run it daily with cron or Task Scheduler so you never forget that...",
+      "reveal": 9,
+      "badge": "Schedule with Cron",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Automated Disk Usage Monitor and Logger.\"\"\"\n\nimport argparse\nfrom datetime import datetime\nimport logging\nfrom pathlib import Path\nimport shutil\nimport sys\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Audit disk usage and append stats to a historical log file.\"\n    )\n    parser.add_argument(\n        \"--path\",\n        default=\".\",\n        help=\"Directory or mount point to inspect (default: current directory).\",\n    )\n    parser.add_argument(\n        \"--log-file\",\n        default=\"disk_usage.log\",\n        help=\"Output log path for recording historical usage.\",\n    )\n    parser.add_argument(\n        \"--threshold\",\n        type=float,\n        default=85.0,\n        help=\"Usage percentage warning threshold (default: 85.0).\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Calculate and display usage without writing to the log file.\",\n    )\n    return parser.parse_args()\n\n\ndef setup_logging() -> None:\n    logging.basicConfig(\n        level=logging.INFO,\n        format=\"%(asctime)s [%(levelname)s] %(message)s\",\n        datefmt=\"%Y-%m-%d %H:%M:%S\",\n    )\n\n\ndef main() -> int:\n    setup_logging()\n    args = parse_args()\n\n    target_path = Path(args.path).resolve()\n    if not target_path.exists():\n        logging.error(f\"Target path does not exist: {target_path}\")\n        return 2\n\n    try:\n        usage = shutil.disk_usage(target_path)\n    except OSError as err:\n        logging.error(f\"Failed to read disk usage for {target_path}: {err}\")\n        return 2\n\n    gb = 1024**3\n    total_gb = round(usage.total / gb, 2)\n    used_gb = round(usage.used / gb, 2)\n    free_gb = round(usage.free / gb, 2)\n    pct = round((usage.used / usage.total) * 100, 2)\n\n    timestamp = datetime.now().strftime(\"%Y-%m-%d %H:%M:%S\")\n    entry = f\"{timestamp} | Path: {target_path} | Used: {used_gb}GB/{total_gb}GB ({pct}%) | Free: {free_gb}GB\\n\"\n\n    logging.info(f\"{target_path} is at {pct}% capacity ({free_gb} GB free).\")\n\n    if args.dry_run:\n        logging.info(\"Dry-run active: skipping file write.\")\n    else:\n        try:\n            log_path = Path(args.log_file)\n            with log_path.open(\"a\", encoding=\"utf-8\") as f:\n                f.write(entry)\n            logging.info(f\"Appended entry to {log_path.resolve()}.\")\n        except OSError as err:\n            logging.error(f\"Failed to write log entry: {err}\")\n            return 2\n\n    if pct >= args.threshold:\n        logging.warning(\n            f\"Drive usage ({pct}%) reached or exceeded alert threshold ({args.threshold}%).\"\n        )\n        return 1\n\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed on the host system.\n2. No third-party packages are required; this tool runs strictly on standard library modules (shutil, argparse, logging, pathlib).\n3. Save tool.py on the machine or server you want to monitor.\n\nHOW IT WORKS\nRun the script directly from your terminal:\n    python tool.py --path /var/data --threshold 90.0\n\nThe script checks disk usage for the designated directory or mount, outputs human-readable statistics (total, used, free GB and percentage), and appends a structured record to disk_usage.log.\nIf usage meets or exceeds the configured threshold, the script outputs a warning and exits with status code 1. This enables native integration with cron email alerts, monitoring agents, or systemd failure triggers.\n\nADAPTING IT\n- Crontab (Linux/macOS): Add `0 8 * * * /usr/bin/python3 /path/to/tool.py --path / --threshold 85.0 >> /var/log/disk_cron.log 2>&1` to run every morning at 8:00 AM.\n- Windows Task Scheduler: Schedule `python tool.py --path C:\\ --log-file C:\\logs\\disk.log` under daily triggers.\n- Dry Run: Use `--dry-run` to print drive stats without altering any log files.\n\nLIMITATIONS\n- Checks the volume mounting the target directory; it does not measure unmounted drives or remote cloud buckets without an active OS-level mount.\n- Network shares (NFS/SMB) that drop connection during execution will return an OS error instead of disk metrics.\n\nSUPPORT\nProvided as educational open-source code without warranty under the MIT License.",
+  "product_name": "Scheduled Disk Space Audit Tool",
+  "product_blurb": "Prevent storage overflows and unplanned downtime with an automated disk monitor tailored for cron and Task Scheduler. Logs usage history and returns actionable alert codes before drives run full.",
+  "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)"
+}
