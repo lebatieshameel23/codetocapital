@@ -1,0 +1,53 @@
+{
+  "slug": "find-unbilled-orders-pandas",
+  "title": "Find Unbilled Shipped Orders Fast with Python",
+  "hook_text": "Find unbilled orders in 3 lines",
+  "description": "Catch shipped customer orders that were never invoiced using a quick pandas filter. Export an audit list of uncollected balances before closing your monthly books.",
+  "tags": [
+    "python",
+    "pandas",
+    "accounting",
+    "bookkeeping",
+    "automation",
+    "dataanalysis",
+    "smallbusiness"
+  ],
+  "code": "import pandas as pd\ndf = pd.read_csv(\"orders.csv\")\nbad = df[\n    (df[\"status\"] == \"Delivered\")\n    & df[\"invoice_id\"].isna()\n]\nval = bad[\"total\"].sum()\nprint(f\"Unbilled: {len(bad)} (${val:,.0f})\")\nbad.to_csv(\"unbilled.csv\", index=False)",
+  "beats": [
+    {
+      "voice": "There is a three-line pandas check that catches delivered orders your team forgot to invoice.",
+      "reveal": 2,
+      "badge": "REVENUE LEAK",
+      "output": ""
+    },
+    {
+      "voice": "Say warehouse logs show products marked Delivered, but the invoice ID is completely blank.",
+      "reveal": 6,
+      "badge": "FILTER GHOSTS",
+      "output": ""
+    },
+    {
+      "voice": "This boolean filter isolates those unbilled shipments and totals the revenue you never collected.",
+      "reveal": 8,
+      "badge": "AUDIT TOTALS",
+      "output": ""
+    },
+    {
+      "voice": "Run it, and six forgotten orders instantly surface before closing month-end.",
+      "reveal": 9,
+      "badge": "6 ORDERS CAUGHT",
+      "output": "Unbilled: 6 ($14,250)"
+    },
+    {
+      "voice": "It assumes status spelling matches your system, saving your cash before you write it off as lost revenue.",
+      "reveal": 9,
+      "badge": "EXACT MATCH",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"tool.py - Audit fulfillment logs for delivered orders missing invoice IDs.\n\nScans order exports for fulfilled shipments with missing or blank invoice IDs,\nsummarizes uncollected revenue, and outputs an audit spreadsheet.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport logging\nimport sys\nfrom pathlib import Path\nimport pandas as pd\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(levelname)s: %(message)s\",\n)\nlogger = logging.getLogger(\"unbilled_auditor\")\n\n\ndef parse_args() -> argparse.Namespace:\n    parser = argparse.ArgumentParser(\n        description=\"Detect delivered customer orders missing an invoice number.\"\n    )\n    parser.add_argument(\n        \"input_file\",\n        type=Path,\n        help=\"Path to the orders CSV file.\",\n    )\n    parser.add_argument(\n        \"--status-col\",\n        default=\"status\",\n        help=\"Column name containing fulfillment status (default: status).\",\n    )\n    parser.add_argument(\n        \"--status-val\",\n        default=\"Delivered\",\n        help=\"Status value representing fulfilled orders (default: Delivered).\",\n    )\n    parser.add_argument(\n        \"--invoice-col\",\n        default=\"invoice_id\",\n        help=\"Column name containing the invoice reference (default: invoice_id).\",\n    )\n    parser.add_argument(\n        \"--amount-col\",\n        default=\"total\",\n        help=\"Column name containing order monetary amounts (default: total).\",\n    )\n    parser.add_argument(\n        \"--output\",\n        type=Path,\n        default=Path(\"unbilled_orders.csv\"),\n        help=\"Output CSV destination (default: unbilled_orders.csv).\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Analyze and display totals without writing an output file.\",\n    )\n    return parser.parse_args()\n\n\ndef audit_orders(\n    csv_path: Path,\n    status_col: str,\n    status_val: str,\n    invoice_col: str,\n    amount_col: str,\n) -> tuple[pd.DataFrame, float]:\n    if not csv_path.exists():\n        raise FileNotFoundError(f\"File not found: {csv_path}\")\n\n    df = pd.read_csv(csv_path)\n    if df.empty:\n        logger.warning(\"Input file is completely empty.\")\n        return pd.DataFrame(), 0.0\n\n    required = [status_col, invoice_col]\n    missing_cols = [c for c in required if c not in df.columns]\n    if missing_cols:\n        raise KeyError(f\"Missing required column(s): {', '.join(missing_cols)}\")\n\n    # Normalize status column string check (case-insensitive strip)\n    clean_status = df[status_col].astype(str).str.strip().str.lower()\n    target_val = status_val.strip().lower()\n\n    # An invoice is missing if it is NaN, whitespace, or empty string\n    clean_invoice = df[invoice_col].astype(str).str.strip()\n    is_missing_inv = df[invoice_col].isna() | (clean_invoice == \"\") | (clean_invoice.str.lower() == \"nan\")\n\n    mask = (clean_status == target_val) & is_missing_inv\n    unbilled = df[mask].copy()\n\n    total_unbilled = 0.0\n    if amount_col in unbilled.columns:\n        numeric_amounts = pd.to_numeric(unbilled[amount_col], errors=\"coerce\").fillna(0.0)\n        total_unbilled = float(numeric_amounts.sum())\n\n    return unbilled, total_unbilled\n\n\ndef main() -> int:\n    args = parse_args()\n    try:\n        unbilled_df, total_val = audit_orders(\n            args.input_file,\n            args.status_col,\n            args.status_val,\n            args.invoice_col,\n            args.amount_col,\n        )\n    except Exception as err:\n        logger.error(\"Audit failed: %s\", err)\n        return 1\n\n    count = len(unbilled_df)\n    if count == 0:\n        logger.info(\"No unbilled orders found. All delivered items have invoice IDs.\")\n        return 0\n\n    logger.warning(\"Found %d delivered order(s) missing invoices!\", count)\n    if args.amount_col in unbilled_df.columns:\n        logger.info(\"Total unbilled value: $%s\", f\"{total_val:,.2f}\")\n\n    if args.dry_run:\n        logger.info(\"Dry run active: output file was not written.\")\n        return 0\n\n    try:\n        unbilled_df.to_csv(args.output, index=False)\n        logger.info(\"Wrote %d flagged row(s) to %s\", count, args.output)\n    except OSError as err:\n        logger.error(\"Could not write output file: %s\", err)\n        return 1\n\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.9+ is installed.\n2. Install pandas:\n   pip install pandas\n\nHOW IT WORKS\ntool.py inspects fulfillment logs or CRM exports to detect orders that are marked completed or delivered but do not have an invoice ID recorded. It strips whitespace, handles case variations, and checks for empty strings or null entries. Run it via terminal:\n   python tool.py orders.csv\n\nTo specify custom columns or a different fulfillment status:\n   python tool.py orders.csv --status-col order_status --status-val Completed --invoice-col inv_num --output unbilled.csv\n\nTo preview unbilled totals without creating a file, pass --dry-run:\n   python tool.py orders.csv --dry-run\n\nADAPTING IT\n- If your warehouse uses multiple fulfillment statuses (e.g., 'Shipped' and 'Delivered'), adjust the mask in audit_orders() to check `.isin(['shipped', 'delivered'])`.\n- You can schedule tool.py as a weekly cron job or GitHub Action to alert your billing team before Friday close.\n\nLIMITATIONS\n- Assumes all relevant orders are in a single CSV file. If fulfillment and billing live in separate files, merge them on order ID first.\n- Non-numeric amount values are converted to 0.0 in the total calculation.\n\nSUPPORT\nProvided as-is without warranty. Open an issue or adapt the script directly for your specific accounting schema.",
+  "product_name": "Unbilled Order Auditor",
+  "product_blurb": "Audit your warehouse shipments against accounting records to detect fulfilled orders that were never billed. Exports an itemized recovery CSV and totals uncollected revenue in seconds.",
+  "pillar": "Spot duplicates or errors in business data with a few lines of pandas"
+}

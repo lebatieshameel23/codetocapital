@@ -1,0 +1,52 @@
+{
+  "slug": "prepend-dates-to-filenames",
+  "title": "Prepend Dates to Filenames with 10 Lines of Python",
+  "hook_text": "Date-stamp every file in seconds.",
+  "description": "Standardize your document archives by automatically adding timestamp prefixes to filenames based on file modification dates. Use this clean script to keep scans and invoices chronologically organized anywhere.",
+  "tags": [
+    "python",
+    "automation",
+    "filemanagement",
+    "batchrename",
+    "productivity",
+    "coding"
+  ],
+  "code": "from datetime import date\nfrom pathlib import Path\n\nfor f in Path(\"scans\").iterdir():\n    if f.is_file():\n        t = f.stat().st_mtime\n        d = date.fromtimestamp(t)\n        out = f.with_name(f\"{d}_{f.name}\")\n        f.rename(out)\n        print(f\"dated: {out.name}\")",
+  "beats": [
+    {
+      "voice": "Say you have dozens of scans and need every single file stamped with its exact date.",
+      "reveal": 0,
+      "badge": "INSTANT TIMESTAMP",
+      "output": "dated: 2024-10-18_scan_01.pdf"
+    },
+    {
+      "voice": "We grab the scans folder using pathlib and loop through every file in it.",
+      "reveal": 5,
+      "badge": "FIND FILES",
+      "output": ""
+    },
+    {
+      "voice": "Python pulls the last modified timestamp and converts it into a clean year-month-day string.",
+      "reveal": 7,
+      "badge": "PULL TIMESTAMP",
+      "output": ""
+    },
+    {
+      "voice": "Then we prepend that date string to the filename and rename the file in place.",
+      "reveal": 10,
+      "badge": "RENAME IN PLACE",
+      "output": "dated: 2024-10-18_scan_01.pdf"
+    },
+    {
+      "voice": "One catch: this reads local modification time, which can change if you copy files across drives, but it saves hours when...",
+      "reveal": 10,
+      "badge": "ONE CATCH",
+      "output": ""
+    }
+  ],
+  "kit_code": "\"\"\"\ntool.py - Batch prepend last-modified date stamps to filenames.\nPart of CodeToCapital automation tools.\n\"\"\"\n\nimport argparse\nfrom datetime import datetime\nimport logging\nfrom pathlib import Path\nimport re\nimport sys\n\n\ndef setup_logger(verbose: bool = False) -> logging.Logger:\n    logger = logging.getLogger(\"date_stamper\")\n    level = logging.DEBUG if verbose else logging.INFO\n    logger.setLevel(level)\n    handler = logging.StreamHandler(sys.stdout)\n    formatter = logging.Formatter(\"[%(levelname)s] %(message)s\")\n    handler.setFormatter(formatter)\n    if not logger.handlers:\n        logger.addHandler(handler)\n    return logger\n\n\ndef prepend_dates(\n    folder_path: str,\n    pattern: str = \"*\",\n    date_format: str = \"%Y-%m-%d\",\n    dry_run: bool = True,\n    skip_existing: bool = True,\n    logger: logging.Logger = None,\n) -> int:\n    if logger is None:\n        logger = logging.getLogger(\"date_stamper\")\n\n    target_dir = Path(folder_path)\n    if not target_dir.exists() or not target_dir.is_dir():\n        logger.error(f\"Directory not found: {folder_path}\")\n        return 0\n\n    files = [f for f in target_dir.glob(pattern) if f.is_file()]\n    if not files:\n        logger.info(f\"No matching files found in {target_dir}\")\n        return 0\n\n    date_regex = re.compile(r\"^\\d{4}-\\d{2}-\\d{2}_\")\n    renamed_count = 0\n\n    for f in sorted(files):\n        if skip_existing and date_regex.match(f.name):\n            logger.debug(f\"Skipping already stamped file: {f.name}\")\n            continue\n\n        try:\n            mtime = f.stat().st_mtime\n            date_prefix = datetime.fromtimestamp(mtime).strftime(date_format)\n            new_name = f\"{date_prefix}_{f.name}\"\n            target_path = f.with_name(new_name)\n\n            if target_path.exists():\n                logger.warning(f\"Target already exists, skipping: {new_name}\")\n                continue\n\n            if dry_run:\n                logger.info(f\"[DRY-RUN] Would rename: {f.name} -> {new_name}\")\n            else:\n                f.rename(target_path)\n                logger.info(f\"Renamed: {f.name} -> {new_name}\")\n            renamed_count += 1\n        except PermissionError:\n            logger.error(f\"Permission denied renaming {f.name}\")\n        except Exception as e:\n            logger.error(f\"Error renaming {f.name}: {e}\")\n\n    mode_label = \"Dry-run complete.\" if dry_run else \"Rename complete.\"\n    logger.info(f\"{mode_label} Processed {renamed_count} file(s).\")\n    return renamed_count\n\n\ndef parse_args():\n    parser = argparse.ArgumentParser(\n        description=\"Batch prepend date stamps to filenames based on modification time.\"\n    )\n    parser.add_argument(\n        \"--folder\",\n        type=str,\n        default=\"scans\",\n        help=\"Path to folder containing files to rename (default: scans)\",\n    )\n    parser.add_argument(\n        \"--pattern\",\n        type=str,\n        default=\"*\",\n        help=\"Glob pattern to match files (e.g., '*.pdf', default: '*')\",\n    )\n    parser.add_argument(\n        \"--format\",\n        type=str,\n        default=\"%Y-%m-%d\",\n        help=\"Date format string for prefix (default: %%Y-%%m-%%d)\",\n    )\n    parser.add_argument(\n        \"--apply\",\n        action=\"store_true\",\n        help=\"Execute renames. If omitted, tool runs in safe dry-run mode.\",\n    )\n    parser.add_argument(\n        \"--force-re-stamp\",\n        action=\"store_true\",\n        help=\"Re-stamp files that already start with a YYYY-MM-DD_ prefix.\",\n    )\n    parser.add_argument(\n        \"--verbose\",\n        action=\"store_true\",\n        help=\"Show detailed debug logging.\",\n    )\n    return parser.parse_args()\n\n\ndef main():\n    args = parse_args()\n    logger = setup_logger(args.verbose)\n    dry_run = not args.apply\n\n    if dry_run:\n        logger.info(\"Running in DRY-RUN mode. Pass --apply to perform actual renames.\")\n\n    prepend_dates(\n        folder_path=args.folder,\n        pattern=args.pattern,\n        date_format=args.format,\n        dry_run=dry_run,\n        skip_existing=not args.force_re_stamp,\n        logger=logger,\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\ntool.py runs on standard Python 3.8+ and uses only the built-in standard library. No pip installs are required.\n\nHOW IT WORKS\nThe script inspects files in a specified folder, reads each file's last modified timestamp (st_mtime), and formats it as an ISO date string (YYYY-MM-DD by default). It then prepends this date prefix to the filename so files sort chronologically in any file browser. By default, tool.py runs in safe dry-run mode to preview changes before touching your files, and skips files that already start with an ISO date prefix to prevent duplicate tagging.\n\nRun dry-run preview:\npython tool.py --folder \"path/to/docs\" --pattern \"*.pdf\"\n\nExecute actual renames:\npython tool.py --folder \"path/to/docs\" --pattern \"*.pdf\" --apply\n\nADAPTING IT\nYou can change the date format flag using standard strftime directives (for example, --format \"%Y%m%d\" for 20241018_file.ext or --format \"%Y-%m\" for year-month tagging). You can target specific extensions using --pattern (such as \"*.png\" or \"*.docx\"). Use --force-re-stamp if you wish to overwrite existing date prefixes.\n\nLIMITATIONS\ntool.py relies on local file system modification timestamps (st_mtime). If files were copied, archived, or restored across network shares, the file system might assign the copy date rather than the original creation date. Always test in dry-run mode first.\n\nSUPPORT\nDistributed under the MIT License as part of CodeToCapital tools. Provided as-is without warranty of any kind. Back up critical files before performing batch renames.",
+  "product_name": "File Date Prefix Stamper",
+  "product_blurb": "Batch prepend accurate date stamps to documents and scans using file modification metadata. Includes safety dry-run mode, customizable date patterns, and conflict protection.",
+  "pillar": "Rename, sort or clean up hundreds of files in one command"
+}

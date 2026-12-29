@@ -90,7 +90,9 @@
     "2026-12-28T12:00:00+02:00": "VBGSb7QC2A4",
     "2026-12-28T18:00:00+02:00": "hLW1Ty1ITCw",
     "2026-12-29T12:00:00+02:00": "uqrEd6ubWjM",
-    "2026-12-29T18:00:00+02:00": "wF4gKwKcirE"
+    "2026-12-29T18:00:00+02:00": "wF4gKwKcirE",
+    "2026-12-30T12:00:00+02:00": "8trOjLUKzYU",
+    "2026-12-30T18:00:00+02:00": "roOuwGMXeJg"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -673,6 +675,20 @@
       "pillar": "Automate a boring spreadsheet or CSV task with Python",
       "ep": 83,
       "publishAt": "2026-12-29T16:00:00.000Z"
+    },
+    "8trOjLUKzYU": {
+      "slug": "archive-unread-mailing-lists-python",
+      "title": "Archive Unread Mailing Lists with 10 Lines of Python",
+      "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first",
+      "ep": 84,
+      "publishAt": "2026-12-30T10:00:00.000Z"
+    },
+    "roOuwGMXeJg": {
+      "slug": "match-card-charges-against-expense-receipts",
+      "title": "Match Card Charges Against Expense Receipts in Python",
+      "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)",
+      "ep": 85,
+      "publishAt": "2026-12-30T16:00:00.000Z"
     }
   },
   "replied": []

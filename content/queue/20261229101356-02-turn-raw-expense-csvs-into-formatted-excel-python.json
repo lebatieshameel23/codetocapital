@@ -1,0 +1,52 @@
+{
+  "slug": "turn-raw-expense-csvs-into-formatted-excel-python",
+  "title": "Turn Raw Expense CSVs into Formatted Excel with Python",
+  "hook_text": "You don't need paid software for this",
+  "description": "Convert raw CSV cost exports into professionally styled Excel spreadsheets using Python and openpyxl. Lock header panes and format currency cells automatically without buying expensive reporting tools.",
+  "tags": [
+    "python",
+    "excel",
+    "openpyxl",
+    "automation",
+    "productivity",
+    "accounting"
+  ],
+  "code": "import csv, openpyxl as ox\nwb = ox.Workbook(); ws = wb.active\nwith open(\"costs.csv\") as f:\n    r = csv.reader(f); ws.append(next(r))\n    for item, cost in r:\n        ws.append([item, float(cost)])\nws.freeze_panes = \"A2\"\nfor c in ws[\"B\"][1:]:\n    c.number_format = \"$#,##0.00\"\nwb.save(\"report.xlsx\")",
+  "beats": [
+    {
+      "voice": "You don't need paid reporting tools to turn raw export dumps into executive-ready spreadsheets.",
+      "reveal": 3,
+      "badge": "OPENPYXL",
+      "output": ""
+    },
+    {
+      "voice": "Load your raw export, keep the headers, and parse costs as real numbers so Excel can calculate them.",
+      "reveal": 6,
+      "badge": "PARSE NUMBERS",
+      "output": ""
+    },
+    {
+      "voice": "Lock the header row with freeze panes so column titles stay visible as you scroll down.",
+      "reveal": 8,
+      "badge": "FREEZE PANES",
+      "output": ""
+    },
+    {
+      "voice": "Apply native currency formatting across column B, hit save, and your formatted sheet is ready.",
+      "reveal": 10,
+      "badge": "FORMAT APPLIED",
+      "output": "saved report.xlsx with formatted currency"
+    },
+    {
+      "voice": "It assumes valid numeric cost values, but it runs in milliseconds and replaces pricey add-ons because...",
+      "reveal": 10,
+      "badge": "LIMITATION",
+      "output": ""
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"tool.py - Convert raw expense CSVs into styled Excel sheets with openpyxl.\"\"\"\n\nimport argparse\nimport csv\nimport logging\nimport os\nimport sys\nimport openpyxl\nfrom openpyxl.styles import Font, PatternFill, Alignment, Border, Side\nfrom openpyxl.utils import get_column_letter\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    datefmt=\"%H:%M:%S\",\n)\n\n\ndef clean_number(raw_val: str) -> float:\n    \"\"\"Clean common currency markers and parse to float.\"\"\"\n    cleaned = raw_val.strip().replace(\"$\", \"\").replace(\",\", \"\")\n    return float(cleaned)\n\n\ndef convert_csv_to_excel(\n    input_csv: str,\n    output_xlsx: str,\n    currency_col: int,\n    currency_format: str,\n    dry_run: bool,\n) -> None:\n    \"\"\"Reads input_csv and writes a formatted workbook to output_xlsx.\"\"\"\n    if not os.path.exists(input_csv):\n        logging.error(\"Input file not found: %s\", input_csv)\n        sys.exit(1)\n\n    wb = openpyxl.Workbook()\n    ws = wb.active\n    ws.title = \"Expenses\"\n\n    header_font = Font(name=\"Calibri\", size=11, bold=True, color=\"FFFFFF\")\n    header_fill = PatternFill(start_color=\"1F4E78\", end_color=\"1F4E78\", fill_type=\"solid\")\n    thin_border = Border(\n        bottom=Side(style=\"thin\", color=\"D9D9D9\"),\n        top=Side(style=\"thin\", color=\"D9D9D9\"),\n    )\n\n    row_count = 0\n    conversion_errors = 0\n\n    with open(input_csv, mode=\"r\", encoding=\"utf-8-sig\", newline=\"\") as f:\n        reader = csv.reader(f)\n        try:\n            header = next(reader)\n        except StopIteration:\n            logging.error(\"Input CSV is empty.\")\n            sys.exit(1)\n\n        ws.append(header)\n        for col_idx in range(1, len(header) + 1):\n            cell = ws.cell(row=1, column=col_idx)\n            cell.font = header_font\n            cell.fill = header_fill\n            cell.alignment = Alignment(horizontal=\"center\", vertical=\"center\")\n\n        for row_idx, row in enumerate(reader, start=2):\n            if not row:\n                continue\n            parsed_row = list(row)\n            if len(row) > currency_col:\n                try:\n                    parsed_row[currency_col] = clean_number(row[currency_col])\n                except ValueError:\n                    conversion_errors += 1\n            ws.append(parsed_row)\n            row_count += 1\n\n            # Apply borders\n            for c_idx in range(1, len(row) + 1):\n                ws.cell(row=row_idx, column=c_idx).border = thin_border\n\n    # Freeze top row\n    ws.freeze_panes = \"A2\"\n\n    # Format currency column\n    target_letter = get_column_letter(currency_col + 1)\n    for cell in ws[target_letter][1:]:\n        if isinstance(cell.value, (int, float)):\n            cell.number_format = currency_format\n            cell.alignment = Alignment(horizontal=\"right\")\n\n    # Auto-fit columns with safety bounds\n    for col in ws.columns:\n        col_letter = get_column_letter(col[0].column)\n        max_len = max(len(str(cell.value or \"\")) for cell in col)\n        ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 40)\n\n    logging.info(\"Parsed %d data rows (%d conversion warnings).\", row_count, conversion_errors)\n\n    if dry_run:\n        logging.info(\"[DRY RUN] Would write formatted workbook to: %s\", output_xlsx)\n        return\n\n    wb.save(output_xlsx)\n    logging.info(\"Successfully saved formatted report: %s\", output_xlsx)\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"tool.py: Convert raw CSV expenses into styled, freeze-paned Excel spreadsheets.\"\n    )\n    parser.add_argument(\"-i\", \"--input\", required=True, help=\"Path to source CSV file\")\n    parser.add_argument(\"-o\", \"--output\", default=\"report.xlsx\", help=\"Destination XLSX path (default: report.xlsx)\")\n    parser.add_argument(\n        \"-c\",\n        \"--currency-col\",\n        type=int,\n        default=1,\n        help=\"Zero-based index of the currency column (default: 1 for column B)\",\n    )\n    parser.add_argument(\n        \"-f\",\n        \"--format-mask\",\n        default=\"$#,##0.00\",\n        help=\"Excel number format string (default: $#,##0.00)\",\n    )\n    parser.add_argument(\n        \"--dry-run\",\n        action=\"store_true\",\n        help=\"Process data and print summary without writing the Excel file\",\n    )\n\n    args = parser.parse_args()\n    convert_csv_to_excel(\n        input_csv=args.input,\n        output_xlsx=args.output,\n        currency_col=args.currency_col,\n        currency_format=args.format_mask,\n        dry_run=args.dry_run,\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8+ is installed.\n2. Install required dependencies:\n   pip install openpyxl\n3. Place tool.py in your project directory.\n\nHOW IT WORKS\ntool.py reads unformatted raw expense CSV files, creates a new Excel workbook via openpyxl, and applies executive styling:\n- Ingests headers and formats them with an executive dark blue theme and white bold text.\n- Parses numeric cost fields from string data into actual numeric floats so Excel formulas operate correctly.\n- Sets freeze panes below row 1 so headers remain visible when scrolling large datasets.\n- Applies standard accounting currency masks ($#,##0.00) to specified columns.\n- Auto-fits column widths dynamically.\n\nRun a test run with:\npython tool.py -i expenses.csv -o output.xlsx --dry-run\n\nRun full production output:\npython tool.py -i expenses.csv -o output.xlsx -c 1\n\nADAPTING IT\n- Change the currency column index with -c (zero-indexed: 0 for column A, 1 for column B, 2 for column C).\n- Customize number format with -f \"#,##0.00 €\" or \"$#,##0\".\n- Modify header_fill or header_font directly in tool.py to align with corporate branding guidelines.\n\nLIMITATIONS\n- Assumes input CSV uses standard comma delimiters and UTF-8 encoding.\n- Cells that cannot be parsed as floating point numbers remain unchanged as plain text.\n\nSUPPORT\nSoftware is provided as-is without warranty. Community support available via CodeToCapital tutorials.",
+  "product_name": "CSV to Formatted Excel Toolkit",
+  "product_blurb": "Convert raw CSV transaction exports into styled, executive-ready Excel workbooks with frozen headers and currency formatting automatically. Includes robust data validation, custom currency masks, and flexible column mappings.",
+  "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl"
+}
