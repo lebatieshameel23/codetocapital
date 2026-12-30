@@ -92,7 +92,9 @@
     "2026-12-29T12:00:00+02:00": "uqrEd6ubWjM",
     "2026-12-29T18:00:00+02:00": "wF4gKwKcirE",
     "2026-12-30T12:00:00+02:00": "8trOjLUKzYU",
-    "2026-12-30T18:00:00+02:00": "roOuwGMXeJg"
+    "2026-12-30T18:00:00+02:00": "roOuwGMXeJg",
+    "2026-12-31T12:00:00+02:00": "gLe_STjyR1g",
+    "2026-12-31T18:00:00+02:00": "f5rIMe9RVoE"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -689,6 +691,20 @@
       "pillar": "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)",
       "ep": 85,
       "publishAt": "2026-12-30T16:00:00.000Z"
+    },
+    "gLe_STjyR1g": {
+      "slug": "track-disk-usage-schedule-python",
+      "title": "Track Disk Usage on a Schedule with Python",
+      "pillar": "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)",
+      "ep": 86,
+      "publishAt": "2026-12-31T10:00:00.000Z"
+    },
+    "f5rIMe9RVoE": {
+      "slug": "find-unbilled-orders-pandas",
+      "title": "Find Unbilled Shipped Orders Fast with Python",
+      "pillar": "Spot duplicates or errors in business data with a few lines of pandas",
+      "ep": 87,
+      "publishAt": "2026-12-31T16:00:00.000Z"
     }
   },
   "replied": []
