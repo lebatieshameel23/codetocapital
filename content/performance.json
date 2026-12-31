@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-30T10:00:23.534260+00:00",
+  "updated": "2026-12-31T09:55:18.507341+00:00",
   "videos_scored": 79,
   "pillar_weights": {
-    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.18,
+    "Build a formatted Excel report from raw data with pandas and openpyxl": 2.19,
     "Rename, sort or clean up hundreds of files in one command": 0.97,
     "Spot duplicates or errors in business data with a few lines of pandas": 0.55,
     "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first": 0.83,
@@ -12,7 +12,7 @@
     "Reconcile or merge two spreadsheets with pandas (a VLOOKUP replacement)": 0.94,
     "Pull public data from official free APIs (exchange rates, weather, open data) into a sheet": 0.57,
     "Get an alert (Discord, Telegram or email) when a file or a page you are allowed to monitor changes": 0.43,
-    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.66
+    "Schedule a script to run by itself (cron, Task Scheduler, GitHub Actions)": 0.67
   },
   "top": [
     "Extract Invoice Totals from PDFs with 10 Lines of Python",

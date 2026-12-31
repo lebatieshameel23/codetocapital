@@ -94,7 +94,9 @@
     "2026-12-30T12:00:00+02:00": "8trOjLUKzYU",
     "2026-12-30T18:00:00+02:00": "roOuwGMXeJg",
     "2026-12-31T12:00:00+02:00": "gLe_STjyR1g",
-    "2026-12-31T18:00:00+02:00": "f5rIMe9RVoE"
+    "2026-12-31T18:00:00+02:00": "f5rIMe9RVoE",
+    "2027-01-01T12:00:00+02:00": "n-vnRiEmfgo",
+    "2027-01-01T18:00:00+02:00": "OI_L-0ILnFo"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -705,6 +707,20 @@
       "pillar": "Spot duplicates or errors in business data with a few lines of pandas",
       "ep": 87,
       "publishAt": "2026-12-31T16:00:00.000Z"
+    },
+    "n-vnRiEmfgo": {
+      "slug": "prepend-dates-to-filenames",
+      "title": "Prepend Dates to Filenames with 10 Lines of Python",
+      "pillar": "Rename, sort or clean up hundreds of files in one command",
+      "ep": 88,
+      "publishAt": "2027-01-01T10:00:00.000Z"
+    },
+    "OI_L-0ILnFo": {
+      "slug": "turn-raw-expense-csvs-into-formatted-excel-python",
+      "title": "Turn Raw Expense CSVs into Formatted Excel with Python",
+      "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
+      "ep": 89,
+      "publishAt": "2027-01-01T16:00:00.000Z"
     }
   },
   "replied": []
