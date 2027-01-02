@@ -96,7 +96,8 @@
     "2026-12-31T12:00:00+02:00": "gLe_STjyR1g",
     "2026-12-31T18:00:00+02:00": "f5rIMe9RVoE",
     "2027-01-01T12:00:00+02:00": "n-vnRiEmfgo",
-    "2027-01-01T18:00:00+02:00": "OI_L-0ILnFo"
+    "2027-01-01T18:00:00+02:00": "OI_L-0ILnFo",
+    "2027-01-03T12:00:00+02:00": "LyMoiy3LAhQ"
   },
   "videos": {
     "VYOCdjHthI0": {
@@ -721,6 +722,13 @@
       "pillar": "Build a formatted Excel report from raw data with pandas and openpyxl",
       "ep": 89,
       "publishAt": "2027-01-01T16:00:00.000Z"
+    },
+    "LyMoiy3LAhQ": {
+      "slug": "move-bulk-newsletters-to-archive-python",
+      "title": "Move Bulk Newsletters to Archive with Python",
+      "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first",
+      "ep": 90,
+      "publishAt": "2027-01-03T10:00:00.000Z"
     }
   },
   "replied": []

@@ -1,0 +1,52 @@
+{
+  "slug": "move-bulk-newsletters-to-archive-python",
+  "title": "Move Bulk Newsletters to Archive with Python",
+  "hook_text": "Most people sort newsletters by hand.",
+  "description": "Stop sorting mailing lists manually each week. This Python automation scans recurring newsletters by header and previews safe moves to your archive.",
+  "tags": [
+    "python",
+    "imap",
+    "automation",
+    "productivity",
+    "email",
+    "office"
+  ],
+  "code": "import imaplib\nm = imaplib.IMAP4_SSL(\"imap.mail.com\")\nm.login(\"user@mail.com\", \"app-pass\")\nm.select(\"INBOX\")\n_, ids = m.search(None, 'HEADER List-ID \"\"')\nfor num in ids[0].split():\n    print(\"Archive preview:\", num.decode())\n    # m.copy(num, \"Archive\")  # live\nm.logout()",
+  "beats": [
+    {
+      "voice": "Most people sort recurring newsletters by hand every week. Here is the nine-line Python fix.",
+      "reveal": 3,
+      "badge": "Connect IMAP",
+      "output": ""
+    },
+    {
+      "voice": "Connect to your mail host and query for messages with a mailing list header.",
+      "reveal": 5,
+      "badge": "Scan List Headers",
+      "output": ""
+    },
+    {
+      "voice": "Loop through every matching message ID and print a preview without altering anything.",
+      "reveal": 7,
+      "badge": "Dry-Run Preview",
+      "output": ""
+    },
+    {
+      "voice": "Uncommenting the copy call moves them to Archive safely once you verify the list.",
+      "reveal": 9,
+      "badge": "Safe Move",
+      "output": "Archive preview: 104"
+    },
+    {
+      "voice": "Keep in mind folder names vary across providers, yet...",
+      "reveal": 9,
+      "badge": "Check IMAP Path",
+      "output": "Archive preview: 105"
+    }
+  ],
+  "kit_code": "#!/usr/bin/env python3\n\"\"\"\ntool.py - Safely identify and archive newsletter emails via IMAP.\n\nScans inbox for standard newsletter headers (List-ID, List-Unsubscribe)\nand provides both a safe dry-run preview and confirmed live move mode.\n\"\"\"\n\nimport argparse\nimport email\nimport email.header\nimport imaplib\nimport logging\nimport sys\n\nlogging.basicConfig(\n    level=logging.INFO,\n    format=\"%(asctime)s [%(levelname)s] %(message)s\",\n    handlers=[logging.StreamHandler(sys.stdout)],\n)\n\n\ndef decode_mime_header(val: str) -> str:\n    \"\"\"Decode RFC-2047 encoded email headers into plain text.\"\"\"\n    if not val:\n        return \"(unknown)\"\n    decoded_parts = email.header.decode_header(val)\n    result = []\n    for part, enc in decoded_parts:\n        if isinstance(part, bytes):\n            result.append(part.decode(enc or \"utf-8\", errors=\"replace\"))\n        else:\n            result.append(str(part))\n    return \"\".join(result).strip()\n\n\ndef scan_and_archive(host: str, port: int, user: str, password: str,\n                     source: str, dest: str, dry_run: bool,\n                     max_count: int) -> int:\n    \"\"\"Connect via IMAP, identify newsletters, and optionally archive them.\"\"\"\n    logging.info(\"Connecting to IMAP server %s:%d...\", host, port)\n    try:\n        client = imaplib.IMAP4_SSL(host, port)\n        client.login(user, password)\n    except imaplib.IMAP4.error as err:\n        logging.error(\"Authentication failed: %s\", err)\n        return 1\n    except OSError as err:\n        logging.error(\"Network connection failed: %s\", err)\n        return 1\n\n    try:\n        status, _ = client.select(f'\"{source}\"')\n        if status != \"OK\":\n            logging.error(\"Could not select source folder '%s'.\", source)\n            return 1\n\n        logging.info(\"Searching for mailing list headers in '%s'...\", source)\n        status, data = client.search(None, 'HEADER List-ID \"\"')\n        if status != \"OK\":\n            logging.error(\"Search command failed on server.\")\n            return 1\n\n        msg_ids = data[0].split()\n        total_found = len(msg_ids)\n        logging.info(\"Found %d candidate newsletter email(s).\", total_found)\n\n        if not msg_ids:\n            logging.info(\"Inbox is already clean. Nothing to do.\")\n            return 0\n\n        to_process = msg_ids[:max_count] if max_count > 0 else msg_ids\n        processed = 0\n\n        for num in to_process:\n            res, header_data = client.fetch(num, \"(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])\")\n            subject = \"(no subject)\"\n            sender = \"(no sender)\"\n            if res == \"OK\" and header_data and isinstance(header_data[0], tuple):\n                raw_headers = email.message_from_bytes(header_data[0][1])\n                subject = decode_mime_header(raw_headers.get(\"Subject\", \"\"))\n                sender = decode_mime_header(raw_headers.get(\"From\", \"\"))\n\n            if dry_run:\n                logging.info(\"[DRY RUN] Would move #%s | %s | %s\", num.decode(), sender, subject)\n            else:\n                copy_res, _ = client.copy(num, dest)\n                if copy_res == \"OK\":\n                    client.store(num, \"+FLAGS\", \"(\\\\Deleted)\")\n                    logging.info(\"[MOVED] #%s | %s | %s -> %s\", num.decode(), sender, subject, dest)\n                else:\n                    logging.warning(\"Failed copying message #%s to %s\", num.decode(), dest)\n            processed += 1\n\n        if not dry_run and processed > 0:\n            client.expunge()\n            logging.info(\"Expunged %d moved messages from %s.\", processed, source)\n\n        mode_label = \"Dry run completed.\" if dry_run else \"Archival completed.\"\n        logging.info(\"%s Processed %d messages.\", mode_label, processed)\n        return 0\n    finally:\n        try:\n            client.close()\n        except Exception:\n            pass\n        client.logout()\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(\n        description=\"Tidy newsletter emails from your inbox into an archive folder.\"\n    )\n    parser.add_argument(\"--host\", default=\"imap.gmail.com\", help=\"IMAP server hostname\")\n    parser.add_argument(\"--port\", type=int, default=993, help=\"IMAP SSL port (default 993)\")\n    parser.add_argument(\"--user\", required=True, help=\"Email address / account username\")\n    parser.add_argument(\"--password\", required=True, help=\"App-specific password\")\n    parser.add_argument(\"--source\", default=\"INBOX\", help=\"Source folder name (default: INBOX)\")\n    parser.add_argument(\"--dest\", default=\"Archive\", help=\"Destination archive folder name\")\n    parser.add_argument(\"--limit\", type=int, default=50, help=\"Maximum messages to inspect (0 for all)\")\n    parser.add_argument(\"--live\", action=\"store_true\", help=\"Execute live move (default is safe dry-run)\")\n\n    args = parser.parse_args()\n    dry_run = not args.live\n\n    if dry_run:\n        logging.info(\"Running in SAFE DRY-RUN mode. Pass --live to execute mailbox changes.\")\n\n    exit_code = scan_and_archive(\n        host=args.host,\n        port=args.port,\n        user=args.user,\n        password=args.password,\n        source=args.source,\n        dest=args.dest,\n        dry_run=dry_run,\n        max_count=args.limit,\n    )\n    sys.exit(exit_code)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "kit_readme": "SETUP\n1. Ensure Python 3.8 or newer is installed on your workstation.\n2. Obtain an App Password from your email provider (e.g., Google Account -> Security -> 2-Step Verification -> App Passwords). Never use your main account login password.\n3. Make sure IMAP access is enabled in your mailbox settings.\n\nHOW IT WORKS\ntool.py connects to your IMAP mailbox over SSL. It searches for messages containing RFC-compliant newsletter headers (such as List-ID). In default dry-run mode, it inspects matching emails, decodes their Subject and Sender, and prints them out without modifying your inbox. When run with the --live flag, it copies matched items to your target archive folder, marks the source items as deleted, and expunges them.\n\nADAPTING IT\nRun a safe dry run to preview messages:\n  python tool.py --user \"you@example.com\" --password \"your-app-pass\" --limit 20\n\nPerform a live archive move:\n  python tool.py --user \"you@example.com\" --password \"your-app-pass\" --dest \"[Gmail]/All Mail\" --live\n\nTo target custom subfolders, adjust --source and --dest options according to your mail host's naming convention.\n\nLIMITATIONS\n- Folder naming schemes differ across providers (for example, Gmail uses '[Gmail]/All Mail' or labels rather than standard IMAP directories).\n- Some irregular promotional senders do not include standard List-ID headers.\n\nSUPPORT\nThis script is provided as-is without warranty. Test with small limits and dry-run mode before processing your entire mailbox.\n",
+  "product_name": "Inbox Newsletter Archiver for Python",
+  "product_blurb": "Safely inspect and archive recurring bulk newsletters from your IMAP inbox using standard header detection. Includes full dry-run previewing to protect your inbox before moving a single message.",
+  "pillar": "Tidy your own inbox safely: find newsletters and archive them, with a dry-run mode first"
+}
